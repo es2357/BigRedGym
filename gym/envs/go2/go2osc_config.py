@@ -37,7 +37,7 @@ class Go2OscCfg(Go2Cfg):
 
     class commands(Go2Cfg.commands):
         resampling_time = 3.0
-        var = 0.0
+        var = 0.1
 
         class ranges(Go2Cfg.commands.ranges):
             lin_vel_x = [0.0, 0.25, 0.45, 0.5,
@@ -56,10 +56,7 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {
-                "p_gains": [0.9, 1.1],
-                "d_gains": [0.9, 1.1],
-            }
+            scale_ranges = {}  # Keep the nominal PD gains fixed.
 
     class scaling(Go2Cfg.scaling):
         base_ang_vel = [0.3, 0.3, 0.1]
@@ -84,6 +81,10 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "dof_pos_target",
         ]
+        smooth_exploration = False
+        actions = ["dof_pos_target"]
+        add_noise = False
+        disable_actions = False
 
         class noise:
             # The runner applies these directly; phase features stay exact.
@@ -110,7 +111,11 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
+                tracking_lin_vel = 8.0  # 4.0
+                tracking_ang_vel = 4.0
+                lin_vel_z = 0.0
                 ang_vel_xy = 0.0
+                orientation = 1.0
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
