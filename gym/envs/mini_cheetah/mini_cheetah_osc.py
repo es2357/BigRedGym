@@ -99,8 +99,8 @@ class MiniCheetahOsc(MiniCheetah):
     def update_gains_obs(self):
         # Randomize each environment's low-level controller gains
         # Update the observations for low-level controller gains
-        self.p_gains = (torch.rand(self.num_envs, 1) * (self.cfg.control.stiffness_range[1] - self.cfg.control.stiffness_range[0]) + self.cfg.control.stiffness_range[0]).expand(self.num_envs, self.p_gains.size()[1])
-        self.d_gains = (torch.rand(self.num_envs, 1) * (self.cfg.control.damping_range[1] - self.cfg.control.damping_range[0]) + self.cfg.control.damping_range[0]).expand(self.num_envs, self.d_gains.size()[1])
+        self.p_gains = (torch.rand(self.num_envs, 1, device=self.device) * (self.cfg.control.stiffness_range[1] - self.cfg.control.stiffness_range[0]) + self.cfg.control.stiffness_range[0]).expand(self.num_envs, self.p_gains.size()[1])
+        self.d_gains = (torch.rand(self.num_envs, 1, device=self.device) * (self.cfg.control.damping_range[1] - self.cfg.control.damping_range[0]) + self.cfg.control.damping_range[0]).expand(self.num_envs, self.d_gains.size()[1])
         self.kp_obs[:,0] = self.p_gains[:,0]
         self.kd_obs[:,0] = self.d_gains[:,0]
 
