@@ -46,7 +46,7 @@ class Go2Osc(Go2):
         # xi -- offset in feedback term
         self.osc_offset = torch.full_like(self.osc_omega, self.cfg.osc.offset)
 
-        self.osc_omega_target = self.cfg.osc.omega * torch.ones(
+        self.osc_omega_target = self.cfg.osc.omega_min * torch.ones(
             self.num_envs, 1, device=self.device
         )
         self.osc_enabled = torch.ones_like(self.oscillators, device=self.device, dtype=torch.bool)
