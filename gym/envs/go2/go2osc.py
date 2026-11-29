@@ -104,7 +104,7 @@ class Go2Osc(Go2):
         # Step the oscillator frequency, omega
         # 1st order system, like an RC circuit
         # This is meant to slow the rate at which omega can change, encouraging the policy to stick to an omega
-        self.osc_omega += dt * (1 / self.cfg.osc.omega_constant) * (torch.clamp(input=self.osc_omega_target, min=self.cfg.osc.omega_range[0], max=self.cfg.osc.omega_range[1]) - self.osc_omega)
+        self.osc_omega += dt * (1 / self.cfg.osc.omega_constant) * (torch.clamp(input=self.osc_omega_target, min=self.cfg.osc.omega_min, max=self.cfg.osc.omega_max) - self.osc_omega)
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)
