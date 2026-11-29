@@ -111,7 +111,8 @@ class Go2Osc(Go2):
         masked_update(self.oscillators, phases, reset_mask)
         # Reset contacts may be stale until the backend takes a physics step
         self.grf.masked_fill_(reset_mask.unsqueeze(1), 0.0)
-        masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
+        # masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
+        self._update_oscillator_parameters(reset_mask=reset_mask)
         self._update_oscillator_observations(reset_mask)
 
 
