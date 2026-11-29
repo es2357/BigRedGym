@@ -342,4 +342,4 @@ class Go2Osc(Go2):
         # Reward encourages omega near 0, or at least away from the maximum value
         sigma = ((self.cfg.osc.omega_max - self.cfg.osc.omega_min) / 2)**2 / (-math.log(0.5))
         # This sigma puts reward=0.5 at halfway between the max and min values
-        return self._sqrdexp(self.osc_omega, sigma=sigma)
+        return self._sqrdexp(self.osc_omega, sigma=sigma).sum(dim=1)
