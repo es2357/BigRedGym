@@ -9,6 +9,8 @@ BASE_KD = 2.5#(4.5+0.5)/2
 TRAINING = True
 
 class Go2OscCfg(Go2Cfg):
+    TRAINING = TRAINING
+
     class env(Go2Cfg.env):
         num_envs = 4096
         episode_length_s = 10.0
@@ -40,6 +42,7 @@ class Go2OscCfg(Go2Cfg):
 
         # Eq. (5): moving
         omega_base = 1.5
+        omega_min = 0.0  # 0.1
         omega_max = 4.0
         if TRAINING:
             coupling_move = 0.0  # sigma; xi is zero
@@ -154,6 +157,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.25
+                small_omega = 0.25
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15

@@ -37,7 +37,7 @@ class Go2Osc(Go2):
         # nominal frequency [Hz]
         self.osc_omega = torch.full(
             (self.num_envs, 1),
-            self.cfg.osc.omega_stop,
+            self.cfg.osc.omega_min,
             device=self.device,
             dtype=self.oscillators.dtype,
         )
@@ -157,7 +157,7 @@ class Go2Osc(Go2):
         )
         sigma = sigma + torch.randn_like(sigma) * osc.coupling_var
 
-        omega = omega.clamp_min(0.0)  # 0.1
+        omega = omega.clamp_min(osc.omega_min)  # 0.1
         sigma = sigma.clamp_min(0.0)
 
         # xi = 1 at low speed; otherwise 0.
@@ -336,3 +336,9 @@ class Go2Osc(Go2):
         )
         denominator = (self.dt * self.cfg.control.decimation) ** 2
         return -change.square().sum(dim=1) / denominator
+
+    def _reward_small_omega(self):
+        # Reward encourages omega near 0, or at least away from the maximum value
+        sigma = ((self.cfg.osc.omega_max - self.cfg.osc.omega_min) / 2)**2 / (-math.log(0.5))
+        # This sigma puts reward=0.5 at halfway between the max and min values
+        return self._sqrdexp(self.osc_omega, sigma=sigma)
