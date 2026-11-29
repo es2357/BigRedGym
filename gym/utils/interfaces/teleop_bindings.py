@@ -137,11 +137,13 @@ class TeleopCommands:
                     self.env.cfg.height_control.default_height
                 )
         elif action == "reset_phases":
-            r = self.env.cfg.osc.init_to
-            self.env.cfg.osc.init_to = "random"
+            if hasattr(self.env.cfg.osc, "init_to"):
+                r = self.env.cfg.osc.init_to
+                self.env.cfg.osc.init_to = "random"
             reset_mask = torch.ones(self.env.num_envs, device=self.env.device, dtype=torch.bool)
             self.env._reset_oscillators(reset_mask)
-            self.env.cfg.osc.init_to = r
+            if hasattr(self.env.cfg.osc, "init_to"):
+                self.env.cfg.osc.init_to = r
         elif action == "toggle_osc_1":
             self.env.osc_enabled[0,0] = not self.env.osc_enabled[0,0].item()
         elif action == "toggle_osc_2":

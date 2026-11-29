@@ -4,7 +4,7 @@ from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
 BASE_KP = 20#(50+20)/2
-BASE_KD = 2.5#(4.5+0.5)/2
+BASE_KD = 0.5#(4.5+0.5)/2
 
 TRAINING = True
 
@@ -44,7 +44,7 @@ class Go2OscCfg(Go2Cfg):
         omega_base = 1.5
         omega_min = 0.0  # 0.1
         omega_max = 4.0
-        if TRAINING:
+        if False and TRAINING:
             coupling_move = 0.0  # sigma; xi is zero
         else:
             coupling_move = 1.0  # sigma; xi is zero
@@ -157,7 +157,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.25
-                small_omega = 0.25
+                small_omega = 0.5
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
