@@ -3,6 +3,11 @@
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
+BASE_KP = 20#(50+20)/2
+BASE_KD = 2.5#(4.5+0.5)/2
+
+TRAINING = True
+
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
         num_envs = 4096
@@ -15,8 +20,11 @@ class Go2OscCfg(Go2Cfg):
         ang_vel = [0.0, 0.0, 0.0]
 
     class control(Go2Cfg.control):
-        stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
-        damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
+        stiffness = {"hip": BASE_KP, "thigh": BASE_KP, "calf": BASE_KP}
+        damping = {"hip": BASE_KD, "thigh": BASE_KD, "calf": BASE_KD}
+        stiffness_range = [20, 40]
+        damping_range = [0.5, 3.5]
+        randomize_gains = TRAINING
         ctrl_frequency = 50
         desired_sim_frequency = 500
 
@@ -24,16 +32,29 @@ class Go2OscCfg(Go2Cfg):
         # Eq. (5): low-speed
         stop_threshold = 0.5
         omega_stop = 1.0
-        coupling_stop = 4.0  # sigma
+        if TRAINING:
+            coupling_stop = 0.0  # sigma
+        else:
+            coupling_stop = 4.0  # sigma
         offset = 1.0       # xi
 
         # Eq. (5): moving
         omega_base = 1.5
         omega_max = 4.0
-        coupling_move = 1.0  # sigma; xi is zero
+        if TRAINING:
+            coupling_move = 0.0  # sigma; xi is zero
+        else:
+            coupling_move = 1.0  # sigma; xi is zero
 
         # Follow the deterministic dynamics printed in Eq. (4).
         process_noise_std = 0.0
+        # Reference standard deviations; set all three to zero for diagnostics.
+        omega_var = 0.0  # 0.25
+        coupling_var = 0.25
+
+        # Control parameters
+        omega_constant = 2.5  # 1st-order control time constant
+
 
     class commands(Go2Cfg.commands):
         resampling_time = 3.0
@@ -64,6 +85,8 @@ class Go2OscCfg(Go2Cfg):
         dof_pos = 4 * [0.2, 0.3, 0.3]
         dof_pos_obs = dof_pos
         dof_pos_target = dof_pos
+        kp_obs = 35
+        kd_obs = 3.5
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
@@ -80,9 +103,13 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "dof_vel",
             "oscillator_obs",
             "dof_pos_target",
+            "osc_omega",
+            "osc_omega_target",
+            "kp_obs",
+            "kd_obs",
         ]
         smooth_exploration = False
-        actions = ["dof_pos_target"]
+        actions = ["dof_pos_target", "osc_omega_target"]
         add_noise = False
         disable_actions = False
 
@@ -107,11 +134,15 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "oscillators_vel",
             "dof_pos_target",
+            "osc_omega_target",
+            "osc_omega",
+            "kp_obs",
+            "kd_obs"
         ]
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                tracking_lin_vel = 8.0  # 4.0
+                tracking_lin_vel = 6.0  # 4.0
                 tracking_ang_vel = 4.0
                 lin_vel_z = 0.0
                 ang_vel_xy = 0.0
