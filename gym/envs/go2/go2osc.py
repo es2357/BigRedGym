@@ -49,6 +49,8 @@ class Go2Osc(Go2):
         self.osc_omega_target = self.cfg.osc.omega_min * torch.ones(
             self.num_envs, 1, device=self.device
         )
+        self.osc_omega_dir = torch.zeros(self.num_envs, 1, device=self.device)
+
         self.osc_enabled = torch.ones_like(self.oscillators, device=self.device, dtype=torch.bool)
         self.kp_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.stiffness["hip"]
         self.kd_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.damping["hip"]
@@ -104,7 +106,11 @@ class Go2Osc(Go2):
         # Step the oscillator frequency, omega
         # 1st order system, like an RC circuit
         # This is meant to slow the rate at which omega can change, encouraging the policy to stick to an omega
-        self.osc_omega += dt * (1 / self.cfg.osc.omega_constant) * (torch.clamp(input=self.osc_omega_target, min=self.cfg.osc.omega_min, max=self.cfg.osc.omega_max) - self.osc_omega)
+        #self.osc_omega += dt * (1 / self.cfg.osc.omega_constant) * (torch.clamp(input=self.osc_omega_target, min=self.cfg.osc.omega_min, max=self.cfg.osc.omega_max) - self.osc_omega)
+
+        # Actually, just give the model control of the rate of change directly
+        self.osc_omega += dt * torch.clamp(input=self.osc_omega_dir, min=-1.0, max=1.0)
+        self.osc_omega = torch.clamp(input=self.osc_omega, min=self.cfg.osc.omega_min, max=self.cfg.osc.omega_max)
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)
@@ -114,6 +120,7 @@ class Go2Osc(Go2):
         # masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
         # self._update_oscillator_parameters(reset_mask=reset_mask)
         # self._update_oscillator_observations(reset_mask)
+        masked_update(self.osc_omega_dir, 0, reset_mask)
 
 
     def _compute_grf(self, grf_norm=True):

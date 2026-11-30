@@ -109,12 +109,12 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "dof_pos_target",
             "osc_omega",
-            "osc_omega_target",
+            "osc_omega_dir",
             "kp_obs",
             "kd_obs",
         ]
         smooth_exploration = False
-        actions = ["dof_pos_target", "osc_omega_target"]
+        actions = ["dof_pos_target", "osc_omega_dir"]
         add_noise = False
         disable_actions = False
 
@@ -139,7 +139,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "oscillators_vel",
             "dof_pos_target",
-            "osc_omega_target",
+            "osc_omega_dir",
             "osc_omega",
             "kp_obs",
             "kd_obs"
