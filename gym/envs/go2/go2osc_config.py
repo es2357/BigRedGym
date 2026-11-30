@@ -6,7 +6,7 @@ from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 BASE_KP = 40#(50+20)/2
 BASE_KD = 0.5#(4.5+0.5)/2
 
-TRAINING = True
+TRAINING = False
 
 class Go2OscCfg(Go2Cfg):
     TRAINING = TRAINING
@@ -159,7 +159,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.15
-                small_omega = 0.15  # 0.5 is too high
+                small_omega = 0.35  # 0.5 is too high
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
@@ -182,24 +182,24 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         # GAE_bootstrap_horizon = 2.0
 
         # both
-        gamma = 0.99
-        lam = 0.95
+        gamma = 0.99  # ?
+        lam = 0.95  # ?
         # shared
-        batch_size = 2 ** 15
-        max_gradient_steps = 24
+        batch_size = 2 ** 15  # works out to be twice of the original
+        max_gradient_steps = 24  # same as original
         # new
-        clip_param = 0.2
-        learning_rate = 1.0e-3
-        max_grad_norm = 1.0
-        rollout_size = 2 ** 16
+        clip_param = 0.2  # same
+        learning_rate = 1.0e-3  # 100x original
+        max_grad_norm = 1.0  # same
+        rollout_size = 2 ** 16  # this works out to be half of the original
         # Critic
-        use_clipped_value_loss = True
+        use_clipped_value_loss = True  # same
         # Actor
-        entropy_coef = 0.001
+        entropy_coef = 0.001  # 1/20 of original
         schedule = "adaptive"  # could be adaptive, fixed
-        desired_kl = 0.01
-        lr_range = [2e-5, 1e-2]
-        lr_ratio = 1.5
+        desired_kl = 0.01  # same
+        lr_range = [2e-5, 1e-2]  # much wider range
+        lr_ratio = 1.5  # same
 
     class runner(Go2RunnerCfg.runner):
         experiment_name = "go2_osc"
