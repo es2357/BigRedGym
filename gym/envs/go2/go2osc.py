@@ -120,7 +120,7 @@ class Go2Osc(Go2):
         # masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
         # self._update_oscillator_parameters(reset_mask=reset_mask)
         # self._update_oscillator_observations(reset_mask)
-        masked_update(self.osc_omega_dir, 0, reset_mask)
+        masked_update(self.osc_omega_dir, torch.zeros_like(self.osc_omega_dir), reset_mask)
 
 
     def _compute_grf(self, grf_norm=True):
