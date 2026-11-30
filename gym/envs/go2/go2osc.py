@@ -179,14 +179,14 @@ class Go2Osc(Go2):
 
     def _pre_decimation_step(self):
         super()._pre_decimation_step()
-        self._update_oscillator_parameters()
+        # self._update_oscillator_parameters()
 
     def _post_physics_step(self):
         super()._post_physics_step()
-        if not self.cfg.TRAINING:
-            self._nullify_oscillators()
-        self._step_omega(self.dt / self.cfg.control.decimation)
-        self._step_oscillators(self.dt / self.cfg.control.decimation)
+        # if not self.cfg.TRAINING:
+        #     self._nullify_oscillators()
+        # self._step_omega(self.dt / self.cfg.control.decimation)
+        # self._step_oscillators(self.dt / self.cfg.control.decimation)
 
     def _nullify_oscillators(self):
         for e in range(self.osc_enabled.shape[0]):
