@@ -77,17 +77,17 @@ class Go2Osc(Go2):
             return
         super()._reset_idx(reset_mask)
         # The PD controller adds the nominal pose to these position offsets
-        self.dof_pos_target.masked_fill_(reset_mask.unsqueeze(1), 0.0)
-        self.dof_pos_history.masked_fill_(reset_mask.unsqueeze(1), 0.0)
+        # self.dof_pos_target.masked_fill_(reset_mask.unsqueeze(1), 0.0)
+        # self.dof_pos_history.masked_fill_(reset_mask.unsqueeze(1), 0.0)
 
     def _reset_system(self, reset_mask):
         super()._reset_system(reset_mask)
 
         # Need to incorporate reset mask
-        if self.cfg.control.randomize_gains:
-            self.reset_gains_and_obs(reset_mask)
-
-        self._reset_oscillators(reset_mask)
+        # if self.cfg.control.randomize_gains:
+        #     self.reset_gains_and_obs(reset_mask)
+        #
+        # self._reset_oscillators(reset_mask)
 
     def reset_gains_and_obs(self, reset_mask):
         # Randomize each environment's low-level controller gains
