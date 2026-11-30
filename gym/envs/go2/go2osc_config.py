@@ -3,10 +3,10 @@
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
-BASE_KP = 20#(50+20)/2
+BASE_KP = 40#(50+20)/2
 BASE_KD = 0.5#(4.5+0.5)/2
 
-TRAINING = True
+TRAINING = False
 
 class Go2OscCfg(Go2Cfg):
     TRAINING = TRAINING
@@ -90,6 +90,8 @@ class Go2OscCfg(Go2Cfg):
         dof_pos_target = dof_pos
         kp_obs = 35
         kd_obs = 3.5
+        osc_omega = 5.0
+        osc_omega_target = 5.0
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
@@ -156,8 +158,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 action_rate2 = 0.05
                 swing_grf = 5.0
                 stance_grf = 5.0
-                cursorial = 0.25
-                small_omega = 0.5
+                cursorial = 0.15
+                small_omega = 0.15  # 0.5 is too high
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
