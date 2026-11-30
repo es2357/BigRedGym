@@ -135,7 +135,7 @@ def setup(args):
 
 
 def play(env, runner):
-    n_steps = 10 * int(env.max_episode_length)
+    n_steps = 10 * int(env.max_episode_length)  # max_episode_length is episode_length_s * dt
     for _ in range(n_steps):
         viewer = getattr(env._backend, "_viewer", None)
         if viewer is not None and not viewer.is_running():
@@ -148,7 +148,7 @@ def play(env, runner):
         env.step()
         # for n, m in runner.reward_functions.items():
         #     print(f"{n}: {m()}")
-        s = f"w:{env.osc_omega[0,0].item():.1f}; w_t: {env.osc_omega_target[0,0].item():.1f}; c:{env.osc_coupling[0,0].item():.1f} "
+        s = f"t: {_/10:.1f}; w:{env.osc_omega[0,0].item():.1f}; w_t: {env.osc_omega_dir[0,0].item():.1f}; c:{env.osc_coupling[0,0].item():.1f} "
         for o in range(env.oscillators.shape[1]):
             t = env.oscillators[0,o].item() / (2 * torch.pi)
             s += "#" * int(10 * t) + " " * int(10 * (1 - t)) + " "

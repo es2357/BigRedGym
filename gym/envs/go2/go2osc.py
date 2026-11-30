@@ -165,7 +165,7 @@ class Go2Osc(Go2):
         )
         sigma = sigma + torch.randn_like(sigma) * osc.coupling_var
 
-        omega = omega.clamp_min(osc.omega_min)  # 0.1
+        omega = omega.clamp_min(osc.omega_min)
         sigma = sigma.clamp_min(0.0)
 
         # xi = 1 at low speed; otherwise 0.

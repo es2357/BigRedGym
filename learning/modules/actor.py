@@ -66,6 +66,7 @@ class Actor(nn.Module):
         if self._normalize_obs:
             with torch.no_grad():
                 observations = self.obs_rms(observations)
+        print(observations)
         return self.NN(observations)
 
     def forward(self, observations):
