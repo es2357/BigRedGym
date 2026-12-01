@@ -44,7 +44,7 @@ class Go2OscCfg(Go2Cfg):
         omega_base = 1.5
         omega_min = 0.0  # 0.1
         omega_max = 4.0
-        if False and TRAINING:
+        if TRAINING:
             coupling_move = 0.0  # sigma; xi is zero
         else:
             coupling_move = 1.0  # sigma; xi is zero
