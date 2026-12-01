@@ -3,7 +3,7 @@
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
-BASE_KP = 40#(50+20)/2
+BASE_KP = 20#(50+20)/2
 BASE_KD = 0.5#(4.5+0.5)/2
 
 TRAINING = True
@@ -195,7 +195,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         # Critic
         use_clipped_value_loss = True  # same
         # Actor
-        entropy_coef = 0.002  # originally 1/20 of original, now 1/10
+        entropy_coef = 0.02  # originally 1/20 of original, now equal
         schedule = "adaptive"  # could be adaptive, fixed
         desired_kl = 0.01  # same
         lr_range = [2e-5, 1e-2]  # much wider range
