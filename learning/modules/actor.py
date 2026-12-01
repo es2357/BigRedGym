@@ -54,7 +54,7 @@ class Actor(nn.Module):
     def update_distribution(self, observations):
         mean = self.act_inference(observations)
         print("Mean: ", mean[0,...])
-        if torch.isnan(mean[0,0]):
+        if torch.any(torch.isnan(mean[0,...])):
             print("Observations: ", observations[0,...])
         self.distribution = Normal(mean, mean * 0.0 + self.std)
 
