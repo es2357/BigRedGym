@@ -52,10 +52,9 @@ class Actor(nn.Module):
         return self.distribution.entropy().sum(dim=-1)
 
     def update_distribution(self, observations):
+        # print("Observations: ", observations[0, ...])
         mean = self.act_inference(observations)
-        print("Mean: ", mean[0,...])
-        if torch.any(torch.isnan(mean[0,...])):
-            print("Observations: ", observations[0,...])
+        # print("Mean: ", mean[0,...])
         self.distribution = Normal(mean, mean * 0.0 + self.std)
 
     def act(self, observations):
