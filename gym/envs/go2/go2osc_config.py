@@ -42,7 +42,7 @@ class Go2OscCfg(Go2Cfg):
 
         # Eq. (5): moving
         omega_base = 1.5
-        omega_min = 0.1  # 0.1
+        omega_min = 0.0  # 0.1
         omega_max = 4.0
         if TRAINING:
             coupling_move = 0.0  # sigma; xi is zero
@@ -52,7 +52,7 @@ class Go2OscCfg(Go2Cfg):
         # Follow the deterministic dynamics printed in Eq. (4).
         process_noise_std = 0.0
         # Reference standard deviations; set all three to zero for diagnostics.
-        omega_var = 0.0  # 0.25
+        omega_var = 0.1  # 0.25
         coupling_var = 0.25
 
         # Control parameters

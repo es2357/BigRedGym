@@ -55,6 +55,7 @@ class Actor(nn.Module):
         # print("Observations: ", observations[0, ...])
         mean = self.act_inference(observations)
         # print("Mean: ", mean[0,...])
+        # print("Inference with dummy data: ", self.act_inference(torch.ones_like(observations)))
         self.distribution = Normal(mean, mean * 0.0 + self.std)
 
     def act(self, observations):
