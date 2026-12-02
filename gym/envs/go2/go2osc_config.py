@@ -99,7 +99,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         frequency = 50
         hidden_dims = [256, 256, 128]
         activation = "elu"
-        normalize_obs = False
+        normalize_obs = True
         obs = [
             "base_ang_vel",
             "projected_gravity",
