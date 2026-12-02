@@ -85,7 +85,6 @@ class Go2Osc(Go2):
     def _reset_system(self, reset_mask):
         super()._reset_system(reset_mask)
 
-        # Need to incorporate reset mask
         if self.cfg.control.randomize_gains:
             self.reset_gains_and_obs(reset_mask)
 
