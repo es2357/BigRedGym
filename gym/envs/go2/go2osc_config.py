@@ -189,7 +189,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         max_gradient_steps = 24  # same as original
         # new
         clip_param = 0.2  # same
-        learning_rate = 1.0e-4  # originally 1.0e-3 (100x original), now 10x original (to help with nan issue)
+        learning_rate = 1.0e-5  # originally 1.0e-3 (100x original), now original (to help with nan issue)
         max_grad_norm = 1.0  # same
         rollout_size = 2 ** 16  # this works out to be half of the original
         # Critic
