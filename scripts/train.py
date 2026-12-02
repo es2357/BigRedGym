@@ -145,9 +145,6 @@ def setup(args=None, env_cfg=None, train_cfg=None):
 
     train_cfg.runner.device = args.device
 
-    # Turn on gains randomization for training
-    train_cfg.control.randomize_gains = True
-
     # Compute sim_dt, decimation, discount rates
     task_registry.convert_frequencies_to_params(env_cfg, train_cfg)
     task_registry.set_log_dir_name(train_cfg)
@@ -166,6 +163,9 @@ def setup(args=None, env_cfg=None, train_cfg=None):
         headless=args.headless,
         backend=args.backend,
     )
+
+    # Turn on gains randomization for training
+    env.cfg.control.randomize_gains = True
 
     randomize_episode_counters(env)
 
