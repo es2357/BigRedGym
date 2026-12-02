@@ -46,6 +46,10 @@ class Go2Osc(Go2):
         # xi -- offset in feedback term
         self.osc_offset = torch.full_like(self.osc_omega, self.cfg.osc.offset)
 
+        # PD gain observations
+        self.kp_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.stiffness["hip"]
+        self.kd_obs = torch.ones(self.num_envs, 1, device=self.device) * self.cfg.control.damping["hip"]
+
         hip_names = [f"{leg}_hip_joint" for leg in self.LEG_NAMES]
         self._hip_indices = torch.tensor(
             self.robot_layout.dof_indices(hip_names),
@@ -69,7 +73,26 @@ class Go2Osc(Go2):
 
     def _reset_system(self, reset_mask):
         super()._reset_system(reset_mask)
+
+        if self.cfg.control.randomize_gains:
+            self.reset_gains_and_obs(reset_mask)
+
         self._reset_oscillators(reset_mask)
+
+    def reset_gains_and_obs(self, reset_mask):
+        # Randomize each environment's low-level controller gains
+        # Update the observations for low-level controller gains
+        candidate_p = (torch.rand(self.num_envs, 1, device=self.device) * (
+                    self.cfg.control.stiffness_range[1] - self.cfg.control.stiffness_range[0]) +
+                       self.cfg.control.stiffness_range[0]).expand(self.num_envs, self.p_gains.size()[1])
+        masked_update(self.p_gains, candidate_p, reset_mask)
+        candidate_d = (torch.rand(self.num_envs, 1, device=self.device) * (
+                    self.cfg.control.damping_range[1] - self.cfg.control.damping_range[0]) +
+                       self.cfg.control.damping_range[0]).expand(self.num_envs, self.d_gains.size()[1])
+        masked_update(self.d_gains, candidate_d, reset_mask)
+        # Update observations
+        self.kp_obs[:, 0] = self.p_gains[:, 0]
+        self.kd_obs[:, 0] = self.d_gains[:, 0]
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)

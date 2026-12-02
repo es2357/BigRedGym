@@ -2,6 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
+BASE_KP = 20#(50+20)/2
+BASE_KD = 2.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -15,8 +17,11 @@ class Go2OscCfg(Go2Cfg):
         ang_vel = [0.0, 0.0, 0.0]
 
     class control(Go2Cfg.control):
-        stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
-        damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
+        stiffness = {"hip": BASE_KP, "thigh": BASE_KP, "calf": BASE_KP}
+        damping = {"hip": BASE_KD, "thigh": BASE_KD, "calf": BASE_KD}
+        stiffness_range = [20, 40]
+        damping_range = [0.5, 3.5]
+        randomize_gains = False
         ctrl_frequency = 50
         desired_sim_frequency = 500
 
@@ -56,10 +61,11 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {
-                "p_gains": [0.9, 1.1],
-                "d_gains": [0.9, 1.1],
-            }
+            # scale_ranges = {
+            #     "p_gains": [0.9, 1.1],
+            #     "d_gains": [0.9, 1.1],
+            # }
+            scale_ranges = {}  # We will manually vary P and D gains
 
     class scaling(Go2Cfg.scaling):
         base_ang_vel = [0.3, 0.3, 0.1]
@@ -83,6 +89,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "dof_vel",
             "oscillator_obs",
             "dof_pos_target",
+            "kp_obs",
+            "kd_obs",
         ]
 
         class noise:
@@ -106,6 +114,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "oscillators_vel",
             "dof_pos_target",
+            "kp_obs",
+            "kd_obs",
         ]
 
         class reward(Go2RunnerCfg.critic.reward):
