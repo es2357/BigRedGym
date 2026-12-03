@@ -3,7 +3,7 @@
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 BASE_KP = 20#(50+20)/2
-BASE_KD = 3.5#(4.5+0.5)/2
+BASE_KD = 0.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -22,7 +22,7 @@ class Go2OscCfg(Go2Cfg):
         stiffness_range = [20, 40]
         damping_range = [0.5, 3.5]
         randomize_gains = False
-        ctrl_frequency = 100
+        ctrl_frequency = 50
         desired_sim_frequency = 500
 
     class osc:
@@ -53,7 +53,7 @@ class Go2OscCfg(Go2Cfg):
     class push_robots(Go2Cfg.push_robots):
         toggle = True
         interval_s = 7.0  # 10.0
-        max_push_vel_xy = 0.2
+        max_push_vel_xy = 0.3
 
     class domain_randomization(Go2Cfg.domain_randomization):
         class startup(Go2Cfg.domain_randomization.startup):
@@ -123,7 +123,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
                 tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
-                ang_vel_xy = 0.0
+                ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.01
