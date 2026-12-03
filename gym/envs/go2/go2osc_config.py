@@ -2,6 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
+BASE_KP = 20#(50+20)/2
+BASE_KD = 0.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -15,8 +17,11 @@ class Go2OscCfg(Go2Cfg):
         ang_vel = [0.0, 0.0, 0.0]
 
     class control(Go2Cfg.control):
-        stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
-        damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
+        stiffness = {"hip": BASE_KP, "thigh": BASE_KP, "calf": BASE_KP}
+        damping = {"hip": BASE_KD, "thigh": BASE_KD, "calf": BASE_KD}
+        stiffness_range = [20, 40]
+        damping_range = [0.5, 3.5]
+        randomize_gains = False
         ctrl_frequency = 50
         desired_sim_frequency = 500
 
@@ -56,17 +61,20 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {
-                "p_gains": [0.9, 1.1],
-                "d_gains": [0.9, 1.1],
-            }
+            # scale_ranges = {
+            #     "p_gains": [0.9, 1.1],
+            #     "d_gains": [0.9, 1.1],
+            # }
+            scale_ranges = {}  # We will manually vary P and D gains
 
     class scaling(Go2Cfg.scaling):
-        base_ang_vel = [0.3, 0.3, 0.1]
+        base_ang_vel = 0.3#[0.3, 0.3, 0.1]
         # Canonical joint order: FL, FR, RL, RR; hip, thigh, calf per leg.
         dof_pos = 4 * [0.2, 0.3, 0.3]
         dof_pos_obs = dof_pos
         dof_pos_target = dof_pos
+        kp_obs = 35
+        kd_obs = 3.5
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
@@ -83,6 +91,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "dof_vel",
             "oscillator_obs",
             "dof_pos_target",
+            "kp_obs",
+            "kd_obs",
         ]
 
         class noise:
@@ -106,11 +116,14 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             "oscillator_obs",
             "oscillators_vel",
             "dof_pos_target",
+            "kp_obs",
+            "kd_obs",
         ]
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                ang_vel_xy = 0.0
+                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
+                ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
@@ -161,7 +174,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
     class runner(Go2RunnerCfg.runner):
         experiment_name = "go2_osc"
-        run_name = "ORC111_forward4096_reference_smoothness"
+        run_name = "gain_obs"
         max_iterations = 2000
         save_interval = 25
         algorithm_class_name = "PPO2"

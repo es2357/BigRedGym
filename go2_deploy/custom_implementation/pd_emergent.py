@@ -23,14 +23,14 @@ import torch
 
 class CustomDeployConfig:
     task_name = "go2_osc"
-    experiment_name = "go2_osc_multispeed"
-    ctrl_freq = 100
-    kp = 20.0
+    experiment_name = "go2_osc"
+    ctrl_freq = 50
+    kp = 30.0
     kd = 0.5
     default_dof_pos = torch.tensor([0.0, 0.66, -1.36] * 4)
     exp_moving_avg = False
     command_limits = {"lin_vel_x": 1.0, "lin_vel_y": 0.0, "yaw_vel": 0.0}
-    load_run = "Dec02_06-31-55_ORC111_forward4096_reference_smoothness"
+    load_run = "Dec03_02-39-18_gain_obs"
     checkpoint = 2000
 
     obs_vector = [
@@ -41,11 +41,13 @@ class CustomDeployConfig:
         "dof_vel",
         "oscillator_obs",
         "dof_pos_target",
+        "kp_obs",
+        "kd_obs"
     ]
-    custom_obs_sizes = {"oscillator_obs": 8}
+    custom_obs_sizes = {"oscillator_obs": 8, "kp_obs": 1, "kd_obs": 1}
 
     class DeployScaling:
-        base_ang_vel = [0.3, 0.3, 0.1]
+        base_ang_vel = 0.3#[0.3, 0.3, 0.1]
         projected_gravity = 1.0
         commands = [3.0, 1.0, 3.0]
         dof_pos_obs = [0.2, 0.3, 0.3] * 4
@@ -53,6 +55,8 @@ class CustomDeployConfig:
         oscillator_obs = 1.0
         # Also used to multiply the actor's raw output into radian offsets.
         dof_pos_target = [0.2, 0.3, 0.3] * 4
+        kp_obs = 35
+        kd_obs = 3.5
 
     # Set these from measured/confirmed hardware conventions, not assumed units.
     # Conversion and offsets may be scalar or one value per sensor channel.
@@ -137,6 +141,8 @@ def get_custom_buffers_dict():
         "osc_force_zero_offset": zero_offset,
         "osc_force_conversion": conversion,
         "osc_training_weight": weight,
+        "kp_obs": torch.tensor([30.0]),
+        "kd_obs": torch.tensor([0.5])
     }
 
 
@@ -193,11 +199,16 @@ def update_custom_buffers(main_controller, t):
 
     mc.oscillator_obs.copy_(torch.cat((mc.oscillators.cos(), mc.oscillators.sin())))
 
+    mc.kp_obs.copy_(torch.tensor([mc.cfg.kp * mc.kp_mult]))
+    mc.kd_obs.copy_(torch.tensor([mc.cfg.kd * mc.kd_mult]))
+
 
 def get_custom_obs_pieces():
     return {
         "commands": _get_obs_commands,
         "oscillator_obs": _get_obs_oscillator_obs,
+        "kp_obs": _get_kp_obs,
+        "kd_obs": _get_kd_obs
     }
 
 
@@ -218,3 +229,9 @@ def _get_obs_oscillator_obs(main_controller, lowstate_msg):
     # Raw values: cos(FL, FR, RL, RR), then sin(FL, FR, RL, RR).
     # The host applies DeployScaling when it assembles all 53 observations.
     return main_controller.oscillator_obs
+
+def _get_kp_obs(main_controller, lowstate_msg):
+    return main_controller.cfg.kp * main_controller.kp_mult
+
+def _get_kd_obs(main_controller, lowstate_msg):
+    return main_controller.cfg.kd * main_controller.kd_mult
