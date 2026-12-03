@@ -2,8 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
-BASE_KP = 10#(50+20)/2
-BASE_KD = 0.5#(4.5+0.5)/2
+BASE_KP = 30#(50+20)/2
+BASE_KD = 1.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -51,8 +51,8 @@ class Go2OscCfg(Go2Cfg):
             yaw_vel = 3.0
 
     class push_robots(Go2Cfg.push_robots):
-        toggle = False
-        interval_s = 10.0
+        toggle = True
+        interval_s = 7.0  # 10.0
         max_push_vel_xy = 0.2
 
     class domain_randomization(Go2Cfg.domain_randomization):
