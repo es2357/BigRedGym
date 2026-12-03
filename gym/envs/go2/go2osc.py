@@ -95,8 +95,8 @@ class Go2Osc(Go2):
     def update_gains_obs(self):
         # Update observations
         # We will use the mean value, just in case there's some variability
-        self.kp_obs[:,0] = torch.mean(self.p_gains, 1, True)
-        self.kd_obs[:,0] = torch.mean(self.d_gains, 1, True)
+        self.kp_obs[:,0] = torch.mean(self.p_gains, 1, False)
+        self.kd_obs[:,0] = torch.mean(self.d_gains, 1, False)
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)
