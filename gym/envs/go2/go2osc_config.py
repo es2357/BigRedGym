@@ -2,8 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
-BASE_KP = 20#(50+20)/2
-BASE_KD = 0.5#(4.5+0.5)/2
+BASE_KP = 30#(50+20)/2
+BASE_KD = 1.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -126,8 +126,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
-                action_rate = 0.01
-                action_rate2 = 0.001
+                action_rate = 0.1  # these have to be adjusted with control frequency
+                action_rate2 = 0.01
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.25
