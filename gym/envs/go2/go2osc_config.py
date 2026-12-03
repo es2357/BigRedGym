@@ -79,7 +79,7 @@ class Go2OscCfg(Go2Cfg):
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
     class actor(Go2RunnerCfg.actor):
-        frequency = 100
+        # frequency = 50
         hidden_dims = [256, 256, 128]
         activation = "elu"
         normalize_obs = False
