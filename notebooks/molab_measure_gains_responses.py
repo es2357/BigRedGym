@@ -105,7 +105,7 @@ def _(Path, os):
 def _(mo):
     mo.md("""
     ## 1 Setup
-    
+
     Here we clone the repository from [GitHub](https://github.com/LampLighterLab/BigRedGym). Notice that we
     must specify the branch as `main`, along with the repository itself, so we can clone the right one. In the future,
     you should substitute the URL for your fork and whatever branch you are developing policies on.
@@ -190,7 +190,6 @@ def _(REPO, mo, os):
     return (TASK, file_button)
 
 
-
 @app.cell
 def _(REPO, mo, zipfile, os, io, file_button, TASK):
     # Unzip the file
@@ -204,7 +203,6 @@ def _(REPO, mo, zipfile, os, io, file_button, TASK):
     print(os.listdir(REPO / "logs"))
     print("Task folder:")
     print(os.listdir(REPO / "logs" / TASK))
-
 
 
 @app.cell(hide_code=True)
@@ -249,19 +247,19 @@ def _():
 
 @app.cell
 def _(
-    DEVICE,
-    ENV,
-    EXPERIMENT_NAME,
-    MIN_KP,
-    MAX_KP,
-    MIN_KD,
-    MAX_KD,
-    NUM_KP,
-    NUM_KD,
-    NUM_ENVS,
-    REPO,
-    TASK,
-    subprocess,
+        DEVICE,
+        ENV,
+        EXPERIMENT_NAME,
+        MIN_KP,
+        MAX_KP,
+        MIN_KD,
+        MAX_KD,
+        NUM_KP,
+        NUM_KD,
+        NUM_ENVS,
+        REPO,
+        TASK,
+        subprocess,
 ):
     # --- run this cell to train the policy! notice the outputs, what do you think they mean? --------------------------
     _cmd = ["uv", "run", "--frozen", "--extra", "gpu", "--no-dev"]
@@ -309,8 +307,8 @@ def _(mo):
 
 
 @app.cell
-def _(REPO ,
-      mo,):
+def _(REPO,
+      mo, ):
     def read_file(filename):
         with open(REPO / filename, "rb") as file:
             return file.read()
