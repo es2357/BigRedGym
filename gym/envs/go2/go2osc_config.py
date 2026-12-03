@@ -73,6 +73,8 @@ class Go2OscCfg(Go2Cfg):
         dof_pos = 4 * [0.2, 0.3, 0.3]
         dof_pos_obs = dof_pos
         dof_pos_target = dof_pos
+        kp_obs = 35
+        kd_obs = 3.5
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
