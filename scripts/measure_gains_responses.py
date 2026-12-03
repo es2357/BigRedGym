@@ -163,7 +163,7 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
-        update_foot_contacts(env)
+        # update_foot_contacts(env)
         sum_tracking_reward += env._reward_tracking_lin_vel()
         if env.exit:
             break
