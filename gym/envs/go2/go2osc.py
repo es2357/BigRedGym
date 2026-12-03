@@ -75,11 +75,12 @@ class Go2Osc(Go2):
         super()._reset_system(reset_mask)
 
         if self.cfg.control.randomize_gains:
-            self.reset_gains_and_obs(reset_mask)
+            self.reset_gains(reset_mask)
+        self.update_gains_obs()
 
         self._reset_oscillators(reset_mask)
 
-    def reset_gains_and_obs(self, reset_mask):
+    def reset_gains(self, reset_mask):
         # Randomize each environment's low-level controller gains
         # Update the observations for low-level controller gains
         candidate_p = (torch.rand(self.num_envs, 1, device=self.device) * (
@@ -90,9 +91,12 @@ class Go2Osc(Go2):
                     self.cfg.control.damping_range[1] - self.cfg.control.damping_range[0]) +
                        self.cfg.control.damping_range[0]).expand(self.num_envs, self.d_gains.size()[1])
         masked_update(self.d_gains, candidate_d, reset_mask)
+
+    def update_gains_obs(self):
         # Update observations
-        self.kp_obs[:, 0] = self.p_gains[:, 0]
-        self.kd_obs[:, 0] = self.d_gains[:, 0]
+        # We will use the mean value, just in case there's some variability
+        self.kp_obs[:, 0] = torch.mean(self.p_gains[:, 0], 1, True)
+        self.kd_obs[:, 0] = torch.mean(self.d_gains[:, 0], 1, True)
 
     def _reset_oscillators(self, reset_mask):
         phases = torch.rand_like(self.oscillators) * (2 * math.pi)
@@ -101,7 +105,6 @@ class Go2Osc(Go2):
         self.grf.masked_fill_(reset_mask.unsqueeze(1), 0.0)
         masked_update(self.oscillators_vel, self._compute_phase_velocity(), reset_mask)
         self._update_oscillator_observations(reset_mask)
-
 
     def _compute_grf(self, grf_norm=True):
         """Return FL, FR, RL, RR force magnitudes, optionally divided by body weight"""
@@ -116,10 +119,9 @@ class Go2Osc(Go2):
         # F_GRF is between [0,1] in paper
         return (magnitudes / weight).clamp(0.0, 1.0)
 
-
     # omega = nominal oscillator frequency [Hz]
     # sigma = coupling -- strength of feedback from foot's GRF
-    # xi = used to enable stnding
+    # xi = used to enable standing
     def _update_oscillator_parameters(self, reset_mask=None):
         """Set omega, sigma, and xi from commanded forward speed, Eq. (5)."""
         osc = self.cfg.osc
@@ -156,8 +158,6 @@ class Go2Osc(Go2):
             else:
                 masked_update(target, value, reset_mask)
 
-
-
     def _pre_decimation_step(self):
         super()._pre_decimation_step()
         self._update_oscillator_parameters()
@@ -165,8 +165,6 @@ class Go2Osc(Go2):
     def _post_physics_step(self):
         super()._post_physics_step()
         self._step_oscillators(self.dt / self.cfg.control.decimation)
-
-
 
     def _compute_phase_velocity(self):
         """Compute phase velocity using Eq. (4)"""
@@ -178,7 +176,6 @@ class Go2Osc(Go2):
 
         phi_dot = 2 * math.pi * (omega - sigma * F_grf * (torch.cos(phi) + xi))
         return phi_dot
-
 
     def _step_oscillators(self, dt=None):
         """Advance oscillator phases using Eq. (4)."""

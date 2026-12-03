@@ -2,8 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
-BASE_KP = 30#(50+20)/2
-BASE_KD = 1.5#(4.5+0.5)/2
+BASE_KP = 20#(50+20)/2
+BASE_KD = 3.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -122,6 +122,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
+                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
                 ang_vel_xy = 0.0
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
