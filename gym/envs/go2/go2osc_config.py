@@ -2,8 +2,8 @@
 
 from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
-BASE_KP = 20#(50+20)/2
-BASE_KD = 2.5#(4.5+0.5)/2
+BASE_KP = 10#(50+20)/2
+BASE_KD = 0.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
     class env(Go2Cfg.env):
@@ -134,20 +134,40 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
     class algorithm(Go2RunnerCfg.algorithm):
         # Reference collection size; four passes of eight minibatches per update.
-        rollout_size = 4096 * 32
-        batch_size = rollout_size // 8
-        max_gradient_steps = 4 * 8
+        # rollout_size = 4096 * 32
+        # batch_size = rollout_size // 8
+        # max_gradient_steps = 4 * 8
+        # clip_param = 0.2
+        # entropy_coef = 0.02
+        # learning_rate = 1.0e-5
+        # schedule = "adaptive"
+        # desired_kl = 0.01
+        # lr_range = [1.0e-5, 3.0e-4]
+        # lr_ratio = 1.5
+        # use_clipped_value_loss = True
+        # max_grad_norm = 1.0
+        # discount_horizon = 1.0
+        # GAE_bootstrap_horizon = 2.0
+
+        # both
+        gamma = 0.99
+        lam = 0.95
+        # shared
+        batch_size = 2 ** 15
+        max_gradient_steps = 24
+        # new
         clip_param = 0.2
-        entropy_coef = 0.02
-        learning_rate = 1.0e-5
-        schedule = "adaptive"
-        desired_kl = 0.01
-        lr_range = [1.0e-5, 3.0e-4]
-        lr_ratio = 1.5
-        use_clipped_value_loss = True
+        learning_rate = 1.0e-3
         max_grad_norm = 1.0
-        discount_horizon = 1.0
-        GAE_bootstrap_horizon = 2.0
+        rollout_size = 2 ** 16
+        # Critic
+        use_clipped_value_loss = True
+        # Actor
+        entropy_coef = 0.001
+        schedule = "adaptive"  # could be adaptive, fixed
+        desired_kl = 0.01
+        lr_range = [2e-5, 1e-2]
+        lr_ratio = 1.5
 
     class runner(Go2RunnerCfg.runner):
         experiment_name = "go2_osc"
