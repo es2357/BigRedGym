@@ -68,7 +68,7 @@ class Go2OscCfg(Go2Cfg):
             scale_ranges = {}  # We will manually vary P and D gains
 
     class scaling(Go2Cfg.scaling):
-        base_ang_vel = [0.3, 0.3, 0.1]
+        base_ang_vel = 0.3#[0.3, 0.3, 0.1]
         # Canonical joint order: FL, FR, RL, RR; hip, thigh, calf per leg.
         dof_pos = 4 * [0.2, 0.3, 0.3]
         dof_pos_obs = dof_pos
