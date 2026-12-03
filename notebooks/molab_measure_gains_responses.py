@@ -193,7 +193,6 @@ def _(REPO, mo, os):
 
     return (TASK, EXPERIMENT_NAME, file_button)
 
-
 @app.cell
 def _(REPO, mo, zipfile, os, io, file_button, TASK, EXPERIMENT_NAME):
     # Unzip the file
@@ -207,7 +206,6 @@ def _(REPO, mo, zipfile, os, io, file_button, TASK, EXPERIMENT_NAME):
     print(os.listdir(REPO / "logs"))
     print("Task folder:")
     print(os.listdir(REPO / "logs" / EXPERIMENT_NAME))
-
 
 @app.cell(hide_code=True)
 def _(mo):
