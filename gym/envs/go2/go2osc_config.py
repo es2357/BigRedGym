@@ -28,8 +28,8 @@ class Go2OscCfg(Go2Cfg):
         offset = 1.0       # xi
 
         # Eq. (5): moving
-        omega_base = 1.5
-        omega_max = 4.0
+        omega_base = 2.0  # 1.5
+        omega_max = 4.5  # 4.0
         coupling_move = 1.0  # sigma; xi is zero
 
         # Follow the deterministic dynamics printed in Eq. (4).
