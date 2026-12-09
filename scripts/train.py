@@ -164,6 +164,9 @@ def setup(args=None, env_cfg=None, train_cfg=None):
         backend=args.backend,
     )
 
+    # Turn on gains randomization for training
+    env.cfg.control.randomize_gains = True
+
     randomize_episode_counters(env)
 
     policy_runner = task_registry.make_alg_runner(env, train_cfg)

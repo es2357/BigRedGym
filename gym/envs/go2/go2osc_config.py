@@ -6,10 +6,7 @@ from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 BASE_KP = 20#(50+20)/2
 BASE_KD = 2.5#(4.5+0.5)/2
 
-TRAINING = True
-
 class Go2OscCfg(Go2Cfg):
-    TRAINING = TRAINING
 
     class env(Go2Cfg.env):
         num_envs = 4096
@@ -26,7 +23,7 @@ class Go2OscCfg(Go2Cfg):
         damping = {"hip": BASE_KD, "thigh": BASE_KD, "calf": BASE_KD}
         stiffness_range = [20, 40]
         damping_range = [0.5, 3.5]
-        randomize_gains = TRAINING
+        randomize_gains = False
         ctrl_frequency = 50
         desired_sim_frequency = 500
 
@@ -34,20 +31,14 @@ class Go2OscCfg(Go2Cfg):
         # Eq. (5): low-speed
         stop_threshold = 0.5
         omega_stop = 0.0  # 1.0
-        if TRAINING:
-            coupling_stop = 4.0  # sigma
-        else:
-            coupling_stop = 4.0  # sigma
+        coupling_stop = 4.0  # sigma
         offset = 1.0       # xi
 
         # Eq. (5): moving
         omega_base = 1.5
         omega_min = 0.0  # 0.1
         omega_max = 4.0
-        if TRAINING:
-            coupling_move = 1.0  # sigma; xi is zero
-        else:
-            coupling_move = 1.0  # sigma; xi is zero
+        coupling_move = 1.0  # sigma; xi is zero
 
         # Follow the deterministic dynamics printed in Eq. (4).
         process_noise_std = 0.0
@@ -57,6 +48,9 @@ class Go2OscCfg(Go2Cfg):
 
         # Control parameters
         omega_constant = 2.5  # 1st-order control time constant
+
+        # Enable oscillator nullification for testing
+        nullification_enabled = False
 
 
     class commands(Go2Cfg.commands):
@@ -156,8 +150,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
                 action_rate2 = 0.05
-                swing_grf = 5.0
-                stance_grf = 5.0
+                swing_grf = 8.0
+                stance_grf = 8.0
                 cursorial = 0.15
                 small_omega = 0.15  # 0.5 is too high
 

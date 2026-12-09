@@ -129,6 +129,9 @@ def setup(args):
         backend=args.backend,
     )
 
+    # Turn on gains randomization for training
+    env.cfg.osc.nullification_enabled = True
+
     runner = task_registry.make_alg_runner(env, train_cfg)
     runner.switch_to_eval()
     return env, runner
