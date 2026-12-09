@@ -4,7 +4,7 @@ from gym.envs.go2.go2_config import Go2Cfg, Go2RunnerCfg
 
 
 BASE_KP = 20#(50+20)/2
-BASE_KD = 2.5#(4.5+0.5)/2
+BASE_KD = 0.5#(4.5+0.5)/2
 
 class Go2OscCfg(Go2Cfg):
 

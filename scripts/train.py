@@ -165,7 +165,7 @@ def setup(args=None, env_cfg=None, train_cfg=None):
     )
 
     # Turn on gains randomization for training
-    env.cfg.control.randomize_gains = True
+    # env.cfg.control.randomize_gains = True
 
     randomize_episode_counters(env)
 
