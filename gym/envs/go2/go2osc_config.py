@@ -33,7 +33,7 @@ class Go2OscCfg(Go2Cfg):
     class osc:
         # Eq. (5): low-speed
         stop_threshold = 0.5
-        omega_stop = 1.0
+        omega_stop = 0.0  # 1.0
         if TRAINING:
             coupling_stop = 4.0  # sigma
         else:
@@ -99,7 +99,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         frequency = 50
         hidden_dims = [256, 256, 128]
         activation = "elu"
-        normalize_obs = True
+        normalize_obs = False
         obs = [
             "base_ang_vel",
             "projected_gravity",
@@ -147,7 +147,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                tracking_lin_vel = 6.0  # 4.0
+                tracking_lin_vel = 4.0  # 4.0
                 tracking_ang_vel = 4.0
                 lin_vel_z = 0.0
                 ang_vel_xy = 0.0
@@ -159,7 +159,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.15
-                small_omega = 0.35  # 0.5 is too high
+                small_omega = 0.15  # 0.5 is too high
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15

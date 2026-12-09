@@ -46,9 +46,9 @@ class Go2Osc(Go2):
         # xi -- offset in feedback term
         self.osc_offset = torch.full_like(self.osc_omega, self.cfg.osc.offset)
 
-        self.osc_omega_target = self.cfg.osc.omega_min * torch.ones(
-            self.num_envs, 1, device=self.device
-        )
+        # self.osc_omega_target = self.cfg.osc.omega_min * torch.ones(
+        #     self.num_envs, 1, device=self.device
+        # )
         self.osc_omega_dir = torch.zeros(self.num_envs, 1, device=self.device)
 
         self.osc_enabled = torch.ones_like(self.oscillators, device=self.device, dtype=torch.bool)
@@ -138,7 +138,7 @@ class Go2Osc(Go2):
 
     # omega = nominal oscillator frequency [Hz]
     # sigma = coupling -- strength of feedback from foot's GRF
-    # xi = used to enable stnding
+    # xi = used to enable standing
     def _update_oscillator_parameters(self, reset_mask=None):
         """Set omega, sigma, and xi from commanded forward speed, Eq. (5)."""
         osc = self.cfg.osc
@@ -155,7 +155,15 @@ class Go2Osc(Go2):
         #     (osc.omega_base + abs_vx).clamp_max(osc.omega_max),
         # )
 
-        omega = self.osc_omega + torch.randn_like(self.osc_omega) * osc.omega_var
+        # Force omega to be omega_stop when stopped
+        # omega = torch.where(
+        #     low_speed,
+        #     osc.omega_stop,
+        #     self.osc_omega.clamp(min=osc.omega_min, max=osc.omega_max),
+        # )
+
+        # omega = self.osc_omega
+        # omega += torch.randn_like(self.osc_omega) * osc.omega_var
 
         # sigma = 4 at low speed; otherwise 1.
         sigma = torch.where(low_speed,
@@ -164,15 +172,15 @@ class Go2Osc(Go2):
         )
         sigma = sigma + torch.randn_like(sigma) * osc.coupling_var
 
-        omega = omega.clamp_min(osc.omega_min)
-        sigma = sigma.clamp_min(0.0)
+        # omega = omega.clamp_min(osc.omega_min)
+        # sigma = sigma.clamp_min(0.0)
 
         # xi = 1 at low speed; otherwise 0.
         xi = torch.where(low_speed, osc.offset, 0.0)
 
         # Store parameters for all robots or only the selected robots
         for target, value in (
-            (self.osc_omega, omega),
+            # (self.osc_omega, omega),
             (self.osc_coupling, sigma),
             (self.osc_offset, xi),
         ):
