@@ -202,8 +202,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         lr_ratio = 1.5  # same
 
     class runner(Go2RunnerCfg.runner):
-        experiment_name = "go2_osc"
-        run_name = "go2_osc"
+        experiment_name = "go2_osc_freq_control"
+        run_name = "go2_osc_freq_control"
         max_iterations = 2000
         save_interval = 25
         algorithm_class_name = "PPO2"
