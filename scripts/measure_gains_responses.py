@@ -118,9 +118,15 @@ def setup(args):
     # Add some things to the env to track foot contact history
     env.cfg.contact_on_force = 5
     env.cfg.contact_off_force = 2
-    env.foot_contact_on_times = torch.zeros(env.num_envs, 4, device=env.device)
-    env.foot_contact_off_times = torch.zeros(env.num_envs, 4, device=env.device)
-    env.foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
+
+    # Create a bunch of buffers for the gait cycle calculations
+    # I assume that creating and reusing buffers is better than making and destroying them every timestep
+    env.old_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
+    env.new_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
+    env.recent_foot_contacts = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)
+    env.foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)
+
+    env.gait_cycles = [[] for i in range(env.num_envs)]  # variable-length list with gait cycle phase offsets as 3-tuples
 
     return env, runner
 
@@ -143,12 +149,21 @@ def reset_gains(env):
         env.d_gains[:, actuator_index] = env.cfg.control.damping[gain_name]
 
 
-# def update_foot_contacts(env):
-#     # Update the tracked foot contact times
-#     # The gait cycle resets when
-#     env.foot_contacting =
-#     env.foot_contact_on_times =
-#     env.foot_contact_off_times =
+def update_foot_contacts(env, t):
+    # Update the tracked foot contact times
+    # The gait cycle resets when the front right foot contacts the ground
+    # Detect whether the feet are contacting
+
+    # Compare to old contacts to see whether the feet just touched down
+
+
+    # Update foot contact times with the current time
+
+    # If the front right foot touched down, calculate the phase differences and report the cycle
+    env.gait_cycles[].append()
+
+    # Update old contacts with new contacts
+    env.old_foot_contacts.copy_(env.new_foot_contacts)
 
 
 def play(env, runner):
@@ -163,7 +178,7 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
-        # update_foot_contacts(env)
+        update_foot_contacts(env, env.max_episode_length * step / n_steps)
         sum_tracking_reward += env._reward_tracking_lin_vel()
         if env.exit:
             break
