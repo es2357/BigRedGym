@@ -166,17 +166,21 @@ class Go2Osc(Go2):
         # omega += torch.randn_like(self.osc_omega) * osc.omega_var
 
         # sigma = 4 at low speed; otherwise 1.
-        sigma = torch.where(low_speed,
-            osc.coupling_stop,
-            osc.coupling_move,
-        )
+        # sigma = torch.where(low_speed,
+        #     osc.coupling_stop,
+        #     osc.coupling_move,
+        # )
+        # Optimize to remove torch.where
+        sigma = osc.coupling_stop * low_speed + osc.coupling_move * ~low_speed
         sigma = sigma + torch.randn_like(sigma) * osc.coupling_var
 
         # omega = omega.clamp_min(osc.omega_min)
         # sigma = sigma.clamp_min(0.0)
 
         # xi = 1 at low speed; otherwise 0.
-        xi = torch.where(low_speed, osc.offset, 0.0)
+        # xi = torch.where(low_speed, osc.offset, 0.0)
+        # We can optimize a little bit, since we're just setting this to 0
+        xi = osc.offset * low_speed
 
         # Store parameters for all robots or only the selected robots
         for target, value in (
