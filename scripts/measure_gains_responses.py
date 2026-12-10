@@ -5,6 +5,7 @@ import argparse
 import random
 import sys
 import time
+import math
 
 import torch
 import matplotlib.pyplot as plt
@@ -75,7 +76,7 @@ def setup(args):
 
     # Play-time overrides — small batch, long episodes, no pushes.
     env_cfg.env.num_envs = args.num_envs
-    env_cfg.env.episode_length_s = 1  # changed from 50
+    env_cfg.env.episode_length_s = 5  # changed from 50
     if hasattr(env_cfg, "commands"):
         env_cfg.commands.resampling_time = 9999
     if hasattr(env_cfg, "push_robots"):
@@ -115,20 +116,69 @@ def setup(args):
     runner = task_registry.make_alg_runner(env, train_cfg)
     runner.switch_to_eval()
 
+    add_gait_tracking(env)
+
+    return env, runner
+
+
+def add_gait_tracking(env):
     # Add some things to the env to track foot contact history
-    env.cfg.contact_on_force = 5
-    env.cfg.contact_off_force = 2
+    env.cfg.contact_on_force = 0.15
+    env.cfg.contact_off_force = 0.05
 
     # Create a bunch of buffers for the gait cycle calculations
     # I assume that creating and reusing buffers is better than making and destroying them every timestep
-    env.old_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
-    env.new_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device)
-    env.recent_foot_contacts = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)
-    env.foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)
+    env.old_foot_contacting = torch.ones(env.num_envs, 4, device=env.device, dtype=torch.bool)  # last timestep contacts
+    env.new_foot_contacting = torch.ones(env.num_envs, 4, device=env.device, dtype=torch.bool)  # this timestep contacts
+    env.recent_foot_contacts = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)  # whether new and old are different
+    env.last_foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)  # timesteps of the last start of contact from the previous timestep
+    env.foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)  # timesteps of last start of contact
+
+    # Leg index lookup
+    env.leg_lookup = {}
+    for l in range(len(env.LEG_NAMES)):
+        env.leg_lookup[env.LEG_NAMES[l]] = l
 
     env.gait_cycles = [[] for i in range(env.num_envs)]  # variable-length list with gait cycle phase offsets as 3-tuples
 
-    return env, runner
+
+def update_foot_contacts(env, t):
+    # Update the tracked foot contact times
+    # The gait cycle resets when the front right foot contacts the ground
+
+    # Detect whether the feet are contacting
+    # new_foot_contacting should be the same as old_foot_contacting by default
+    # If the foot GRF is greater than the contact on force, set it to true
+    env.new_foot_contacting = env.new_foot_contacting | (env.grf > env.cfg.contact_on_force)
+    # If the foot GRF is less than the contact off force, set it to false
+    env.new_foot_contacting = env.new_foot_contacting & (env.grf < env.cfg.contact_off_force)
+    # For GRF values between contact_on_force and contact_off_force, keep whatever it was last time
+    # This is accomplished by new_foot_contacting being originally the same as old_foot_contacting
+    print(env.grf)
+    # print(env.grf > env.cfg.contact_on_force, env.grf < env.cfg.contact_off_force)
+
+    # Compare to old contacts to see whether the feet just touched down
+    env.recent_foot_contacts = env.new_foot_contacting != env.old_foot_contacting
+
+    # Update foot contact times with the current time
+    env.last_foot_contact_times.copy_(env.foot_contact_times)
+    env.foot_contact_times[env.recent_foot_contacts] = t
+
+    # If the front right foot touched down, calculate the phase differences and report the cycle
+    for e in range(env.num_envs):
+        if env.recent_foot_contacts[e,env.leg_lookup["FR"]]:
+            # print("Gait completed!")
+            cycle_duration = t - env.last_foot_contact_times[e,env.leg_lookup["FR"]]
+            env.gait_cycles[e].append(
+                (
+                    env.foot_contact_times[e,env.leg_lookup["FL"]] / cycle_duration,
+                    env.foot_contact_times[e,env.leg_lookup["RR"]] / cycle_duration,
+                    env.foot_contact_times[e,env.leg_lookup["RL"]] / cycle_duration
+                )
+            )
+
+    # Update old contacts with new contacts
+    env.old_foot_contacting.copy_(env.new_foot_contacting)
 
 
 def reset_gains(env):
@@ -147,23 +197,6 @@ def reset_gains(env):
         gain_name = matching_gains[0]
         env.p_gains[:, actuator_index] = env.cfg.control.stiffness[gain_name]
         env.d_gains[:, actuator_index] = env.cfg.control.damping[gain_name]
-
-
-def update_foot_contacts(env, t):
-    # Update the tracked foot contact times
-    # The gait cycle resets when the front right foot contacts the ground
-    # Detect whether the feet are contacting
-
-    # Compare to old contacts to see whether the feet just touched down
-
-
-    # Update foot contact times with the current time
-
-    # If the front right foot touched down, calculate the phase differences and report the cycle
-    env.gait_cycles[].append()
-
-    # Update old contacts with new contacts
-    env.old_foot_contacts.copy_(env.new_foot_contacts)
 
 
 def play(env, runner):
@@ -186,7 +219,26 @@ def play(env, runner):
     # Need to offset for initial position (not always 0,0,0)
     displacement = torch.sum(env.commands[:,:2] * (env.root_states[:,:2] - start_root_states), axis=1)  # num envs x 2 --> root planar position 2-vectors
     upright = torch.sum(env.gravity_vec * env.projected_gravity, axis=1)  # 1 if upright, 0 if sideways, -1 if flipped
-    return displacement, upright, sum_tracking_reward
+
+    # Create a buffer for the final average gait for each env
+    final_gait = torch.zeros(env.num_envs, 3)  # FL/FR, RR/FR, RL/FR
+    # final_concentration = torch.zeros(env.num_envs, 3)
+
+    # Calculate some stats about the gait cycles
+    # Calculate the average gait from the last few cycles for each env
+    # Unfortunately, I don't think this can be vectorized, but it only happens once per gain combo
+    # The circular mean method of calculating angle means actually also nets you the variance for free
+    # https://en.wikipedia.org/wiki/Circular_mean
+    max_num_cycles = 5
+    for e in range(env.num_envs):
+        num_cycles = min(len(env.gait_cycles[e])-1, max_num_cycles)
+        for l in range(len(env.LEG_NAMES)-1):
+            sin_mean = sum([math.sin(env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
+            cos_mean = sum([math.cos(env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
+            final_gait[e,l] = math.atan2(sin_mean, cos_mean)
+            # final_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
+
+    return displacement, upright, sum_tracking_reward, final_gait
 
 
 def format_seconds_to_hms(secs):
@@ -200,7 +252,9 @@ if __name__ == "__main__":
     script_args = get_measure_args()
 
     stiffness = torch.linspace(script_args.min_kp, script_args.max_kp, script_args.num_kp)
+    k_size = stiffness.size()[0]
     damping = torch.linspace(script_args.min_kd, script_args.max_kd, script_args.num_kd)
+    d_size = damping.size()[0]
 
     class args:
         task = script_args.task
@@ -218,12 +272,13 @@ if __name__ == "__main__":
 
     print("Beginning sweep...")
     # Namespace(task='go2trot', device='cpu', num_envs=1, seed=None, experiment_name=None, load_run=None, checkpoint=-1, original_cfg=False, headless=False, backend='mujoco', viewer_ui=False, keyboard=True)
-    displacement_means = torch.zeros((stiffness.size()[0], damping.size()[0]))
-    displacement_stds = torch.zeros((stiffness.size()[0], damping.size()[0]))
-    upright_means = torch.zeros((stiffness.size()[0], damping.size()[0]))
-    upright_stds = torch.zeros((stiffness.size()[0], damping.size()[0]))
-    sum_forward_reward_means = torch.zeros((stiffness.size()[0], damping.size()[0]))
-    sum_forward_reward_stds = torch.zeros((stiffness.size()[0], damping.size()[0]))
+    displacement_means = torch.zeros((k_size, d_size))
+    displacement_stds = torch.zeros((k_size, d_size))
+    upright_means = torch.zeros((k_size, d_size))
+    upright_stds = torch.zeros((k_size, d_size))
+    sum_forward_reward_means = torch.zeros((k_size, d_size))
+    sum_forward_reward_stds = torch.zeros((k_size, d_size))
+    final_gait_mean = torch.zeros((k_size, d_size, 3))
     with torch.no_grad():
         env, runner = setup(args)
         # Save the original stiffness and damping values to plot
@@ -250,13 +305,14 @@ if __name__ == "__main__":
                     env.cfg.control.damping[key] = damping[d_idx]
                 reset_gains(env)
 
-                displacement, upright, sum_forward_reward = play(env, runner)
+                displacement, upright, sum_forward_reward, final_gait = play(env, runner)
                 displacement_means[p_idx, d_idx] = torch.mean(displacement)
                 displacement_stds[p_idx, d_idx] = torch.std(displacement)
                 upright_means[p_idx, d_idx] = torch.mean(upright)
                 upright_stds[p_idx, d_idx] = torch.std(upright)
                 sum_forward_reward_means[p_idx, d_idx] = torch.mean(sum_forward_reward)
                 sum_forward_reward_stds[p_idx, d_idx] = torch.std(sum_forward_reward)
+                final_gait_mean[p_idx, d_idx, :] = torch.atan2(torch.sum(torch.sin(final_gait),dim=0), torch.sum(torch.cos(final_gait),dim=0))
 
     class DatasetPackage:
         def __init__(self, data, title, cmap_label, cmap_cmap, filename):
@@ -292,13 +348,18 @@ if __name__ == "__main__":
         # plt.show()
         plt.savefig(dataset.filename)
 
-
-    # On cpu with stiffness 0:5:50, damping 0:0.1:1, desired frequency 150:
-    # 5 second episodes, 1 env: 16.3 seconds per 1%
-    # 5 second episodes, 2 envs: 23.5 seconds per 1%
-    # 5 second episodes, 4 envs: 30 seconds per 1%
-    # 5 second episodes, 8 envs: 54 seconds per 1%
-    # --> Time is roughly linear with the number of envs, seconds per % = 5.254 envs + 11.24783
-    # 1 second episodes, 4 env: 6.4 seconds per 1%
-    # 1 second episodes, 8 env: 11 seconds per 1%
+    # Manually set up the gait diagram
+    plt.clf()
+    print(final_gait_mean)
+    plt.imshow((torch.flip(final_gait_mean, [0]) + math.pi) / (2 * math.pi), interpolation='nearest', aspect='auto',
+               extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
+                       torch.max(stiffness).item()])
+    plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
+    plt.xlabel("Damping (derivative gain)")
+    plt.ylabel("Stiffness (proportional gain)")
+    plt.title(
+        f"Mean Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
+    plt.legend()
+    # plt.show()
+    plt.savefig("final_gait_mean.png")
 

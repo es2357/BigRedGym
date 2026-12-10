@@ -96,7 +96,7 @@ class Go2Osc(Go2):
 
     # omega = nominal oscillator frequency [Hz]
     # sigma = coupling -- strength of feedback from foot's GRF
-    # xi = used to enable stnding
+    # xi = used to enable standing
     def _update_oscillator_parameters(self, reset_mask=None):
         """Set omega, sigma, and xi from commanded forward speed, Eq. (5)."""
         osc = self.cfg.osc
