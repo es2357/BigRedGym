@@ -86,6 +86,7 @@ class Go2OscCfg(Go2Cfg):
         kd_obs = 3.5
         osc_omega = 5.0
         osc_omega_target = 5.0
+        osc_omega_dir = 10.0
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
@@ -153,7 +154,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 8.0
                 stance_grf = 8.0
                 cursorial = 0.15
-                small_omega = 0.15  # 0.5 is too high
+                small_omega = 0.0  # 0.5 is too high
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
