@@ -126,10 +126,13 @@ def add_gait_tracking(env):
     env.cfg.contact_on_force = 0.15
     env.cfg.contact_off_force = 0.05
 
+    # Set a minimum touch time to prevent infinity from showing up
+    env.cfg.min_touch_time = 0.1  # seconds
+
     # Create a bunch of buffers for the gait cycle calculations
     # I assume that creating and reusing buffers is better than making and destroying them every timestep
-    env.old_foot_contacting = torch.ones(env.num_envs, 4, device=env.device, dtype=torch.bool)  # last timestep contacts
-    env.new_foot_contacting = torch.ones(env.num_envs, 4, device=env.device, dtype=torch.bool)  # this timestep contacts
+    env.old_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)  # last timestep contacts
+    env.new_foot_contacting = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)  # this timestep contacts
     env.recent_foot_contacts = torch.zeros(env.num_envs, 4, device=env.device, dtype=torch.bool)  # whether new and old are different
     env.last_foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)  # timesteps of the last start of contact from the previous timestep
     env.foot_contact_times = torch.zeros(env.num_envs, 4, device=env.device)  # timesteps of last start of contact
@@ -151,14 +154,16 @@ def update_foot_contacts(env, t):
     # If the foot GRF is greater than the contact on force, set it to true
     env.new_foot_contacting = env.new_foot_contacting | (env.grf > env.cfg.contact_on_force)
     # If the foot GRF is less than the contact off force, set it to false
-    env.new_foot_contacting = env.new_foot_contacting & (env.grf < env.cfg.contact_off_force)
+    env.new_foot_contacting = env.new_foot_contacting & ~(env.grf < env.cfg.contact_off_force)
     # For GRF values between contact_on_force and contact_off_force, keep whatever it was last time
     # This is accomplished by new_foot_contacting being originally the same as old_foot_contacting
-    print(env.grf)
-    # print(env.grf > env.cfg.contact_on_force, env.grf < env.cfg.contact_off_force)
 
     # Compare to old contacts to see whether the feet just touched down
-    env.recent_foot_contacts = env.new_foot_contacting != env.old_foot_contacting
+    # This should be specifically whether it was false and now is true
+    env.recent_foot_contacts = env.new_foot_contacting & ~env.old_foot_contacting
+
+    # Remove touches that haven't lasted for more than the minimum touch time
+    env.recent_foot_contacts[(t - env.foot_contact_times) < env.cfg.min_touch_time] = False
 
     # Update foot contact times with the current time
     env.last_foot_contact_times.copy_(env.foot_contact_times)
@@ -166,16 +171,19 @@ def update_foot_contacts(env, t):
 
     # If the front right foot touched down, calculate the phase differences and report the cycle
     for e in range(env.num_envs):
-        if env.recent_foot_contacts[e,env.leg_lookup["FR"]]:
-            # print("Gait completed!")
-            cycle_duration = t - env.last_foot_contact_times[e,env.leg_lookup["FR"]]
-            env.gait_cycles[e].append(
-                (
-                    env.foot_contact_times[e,env.leg_lookup["FL"]] / cycle_duration,
-                    env.foot_contact_times[e,env.leg_lookup["RR"]] / cycle_duration,
-                    env.foot_contact_times[e,env.leg_lookup["RL"]] / cycle_duration
+        # Check if this env is still upright
+        up = torch.sum(env.gravity_vec * env.projected_gravity, axis=1)[e].item()
+        if up > 0:  # more upright than sideways is upright
+            if env.recent_foot_contacts[e,env.leg_lookup["FR"]]:
+                cycle_duration = t - env.last_foot_contact_times[e,env.leg_lookup["FR"]]
+                env.gait_cycles[e].append(
+                    (
+                        (env.foot_contact_times[e,env.leg_lookup["FL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
+                        (env.foot_contact_times[e,env.leg_lookup["RR"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
+                        (env.foot_contact_times[e,env.leg_lookup["RL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration
+                    )
                 )
-            )
+                # print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
 
     # Update old contacts with new contacts
     env.old_foot_contacting.copy_(env.new_foot_contacting)
@@ -211,7 +219,7 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
-        update_foot_contacts(env, env.max_episode_length * step / n_steps)
+        update_foot_contacts(env, (env.max_episode_length * env.dt) * step / n_steps)
         sum_tracking_reward += env._reward_tracking_lin_vel()
         if env.exit:
             break
@@ -231,11 +239,15 @@ def play(env, runner):
     # https://en.wikipedia.org/wiki/Circular_mean
     max_num_cycles = 5
     for e in range(env.num_envs):
+        if len(env.gait_cycles[e]) == 0:
+            # final_gait[e,:] = torch.zeros_like(final_gait[e,:])
+            # Already zeros
+            continue
         num_cycles = min(len(env.gait_cycles[e])-1, max_num_cycles)
         for l in range(len(env.LEG_NAMES)-1):
-            sin_mean = sum([math.sin(env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
-            cos_mean = sum([math.cos(env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
-            final_gait[e,l] = math.atan2(sin_mean, cos_mean)
+            sin_mean = sum([math.sin(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
+            cos_mean = sum([math.cos(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
+            final_gait[e,l] = math.atan2(sin_mean, cos_mean) % (2 * math.pi)
             # final_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
 
     return displacement, upright, sum_tracking_reward, final_gait

@@ -151,6 +151,7 @@ def play(env, runner):
         )
         env.step()
         update_foot_contacts(env, env.max_episode_length * _ / n_steps)
+        # Note: self.grf is one frame early compared to the visuals (e.g. whatever it says in self.grf will be reflected in the viewer on the next iteration of this loop)
         env.check_exit()
 
 

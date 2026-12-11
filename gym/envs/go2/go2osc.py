@@ -82,7 +82,7 @@ class Go2Osc(Go2):
 
     def _compute_grf(self, grf_norm=True):
         """Return FL, FR, RL, RR force magnitudes, optionally divided by body weight"""
-        forces = self.contact_forces[:, self.feet_indices, :]
+        forces = self.contact_forces[:, self.feet_indices, :]  # [:, self.feet_indices, 2]
         magnitudes = torch.linalg.vector_norm(forces, dim=-1)
         if not grf_norm:
             return magnitudes
