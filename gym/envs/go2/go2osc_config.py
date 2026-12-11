@@ -42,10 +42,10 @@ class Go2OscCfg(Go2Cfg):
 
     class commands(Go2Cfg.commands):
         resampling_time = 3.0
-        var = 0.0
+        var = 0.25
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5]
+            lin_vel_x = [0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
             lin_vel_y = 1.0
             yaw_vel = 3.0
 
@@ -122,7 +122,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
                 tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
-                ang_vel_xy = 0.5
+                ang_vel_xy = 0.5  # increased to try to prevent rocking
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
