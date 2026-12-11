@@ -45,8 +45,7 @@ class Go2OscCfg(Go2Cfg):
         var = 0.0
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [0.0, 0.25, 0.45, 0.5,
-            0.55, 0.75, 1.0, 1.25]
+            lin_vel_x = [-1.0, 0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25]
             lin_vel_y = 1.0
             yaw_vel = 3.0
 
@@ -173,7 +172,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         lr_ratio = 1.5
 
     class runner(Go2RunnerCfg.runner):
-        experiment_name = "go2_osc"
+        experiment_name = "go2_osc_gain_obs"
         run_name = "gain_obs"
         max_iterations = 2000
         save_interval = 25
