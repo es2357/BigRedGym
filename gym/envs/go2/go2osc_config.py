@@ -42,7 +42,7 @@ class Go2OscCfg(Go2Cfg):
         class ranges(Go2Cfg.commands.ranges):
             lin_vel_x = [0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
             lin_vel_y = 1.0
-            yaw_vel = 2.0
+            yaw_vel = 3.0
 
     class push_robots(Go2Cfg.push_robots):
         toggle = True
@@ -55,13 +55,13 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {
-                "p_gains": [0.9, 1.1],
-                "d_gains": [0.9, 1.1],
-            }
+            scale_ranges = {}
+            #     "p_gains": [0.9, 1.1],
+            #     "d_gains": [0.9, 1.1],
+            # }
 
-    class reward_settings(Go2Cfg.reward_settings):
-        max_contact_force = 600.0
+    # class reward_settings(Go2Cfg.reward_settings):
+    #     max_contact_force = 600.0
 
     class scaling(Go2Cfg.scaling):
         base_ang_vel = 0.3 #[0.3, 0.3, 0.1]
@@ -95,7 +95,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             dof_vel = 0.005
 
     class critic(Go2RunnerCfg.critic):
-        hidden_dims = [128, 64]
+        hidden_dims = [256, 256, 128]#[128, 64]
         activation = "elu"
         normalize_obs = False
         obs = [
