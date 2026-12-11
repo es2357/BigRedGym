@@ -184,7 +184,6 @@ def update_foot_contacts(env, t):
                     )
                 )
                 # print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
-
     # Update old contacts with new contacts
     env.old_foot_contacting.copy_(env.new_foot_contacting)
 

@@ -37,11 +37,10 @@ class Go2OscCfg(Go2Cfg):
 
     class commands(Go2Cfg.commands):
         resampling_time = 3.0
-        var = 0.0
+        var = 0.5
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [0.0, 0.25, 0.45, 0.5,
-            0.55, 0.75, 1.0, 1.25]
+            lin_vel_x = [-2.0, -1.5, -1.0, -0.5, 0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
             lin_vel_y = 1.0
             yaw_vel = 3.0
 
