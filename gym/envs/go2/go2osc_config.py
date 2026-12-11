@@ -40,7 +40,7 @@ class Go2OscCfg(Go2Cfg):
         var = 0.25
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0]
+            lin_vel_x = [0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
             lin_vel_y = 1.0
             yaw_vel = 2.0
 
@@ -64,11 +64,11 @@ class Go2OscCfg(Go2Cfg):
         max_contact_force = 600.0
 
     class scaling(Go2Cfg.scaling):
-        base_ang_vel = 0.2 #[0.3, 0.3, 0.1]
+        base_ang_vel = 0.3 #[0.3, 0.3, 0.1]
         # Canonical joint order: FL, FR, RL, RR; hip, thigh, calf per leg.
-        # dof_pos = 4 * [0.2, 0.3, 0.3]
-        # dof_pos_obs = dof_pos
-        # dof_pos_target = dof_pos
+        dof_pos = 4 * [0.2, 0.3, 0.3]
+        dof_pos_obs = dof_pos
+        dof_pos_target = dof_pos
         # ^ I think these were from MiniCheetah, so let's use the Go2 defaults instead
 
 
@@ -113,19 +113,19 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                tracking_lin_vel = 4.0
-                tracking_ang_vel = 2.0  # Increased slightly to prevent yawing
-                ang_vel_xy = 0.01
+                # tracking_lin_vel = 4.0
+                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
+                ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
-                min_base_height = 0.5
+                # min_base_height = 0.5
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
                 action_rate2 = 0.05
                 # Brand-new rewards
-                swing_grf = 8.0
-                stance_grf = 4.0
+                swing_grf = 5.0
+                stance_grf = 5.0
                 cursorial = 0.25
-                feet_contact_forces = 0.05  # try to reduce huge impacts; might also reduce bounding/hopping behavior
+                # feet_contact_forces = 0.05  # try to reduce huge impacts; might also reduce bounding/hopping behavior
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
@@ -161,7 +161,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         # Critic
         use_clipped_value_loss = True
         # Actor
-        entropy_coef = 0.002 #0.001  I arbitrarily decided to bump up the entropy to encourage exploration
+        entropy_coef = 0.001
         schedule = "adaptive"  # could be adaptive, fixed
         desired_kl = 0.01
         lr_range = [2e-5, 1e-2]
