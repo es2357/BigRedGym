@@ -161,7 +161,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
         # Critic
         use_clipped_value_loss = True
         # Actor
-        entropy_coef = 0.001
+        entropy_coef = 0.01 #0.001  I arbitrarily decided to bump up the entropy to encourage exploration
         schedule = "adaptive"  # could be adaptive, fixed
         desired_kl = 0.01
         lr_range = [2e-5, 1e-2]
