@@ -40,13 +40,13 @@ class Go2OscCfg(Go2Cfg):
         var = 0.5
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [-2.0, -1.5, -1.0, -0.5, 0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+            lin_vel_x = [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0]
             lin_vel_y = 1.0
             yaw_vel = 3.0
 
     class push_robots(Go2Cfg.push_robots):
         toggle = True
-        interval_s = 5.0
+        interval_s = 7.0
         max_push_vel_xy = 0.3
 
     class domain_randomization(Go2Cfg.domain_randomization):
@@ -109,14 +109,14 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
+                tracking_ang_vel = 2.0  # Increased slightly to prevent yawing
                 ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
                 action_rate2 = 0.05
-                swing_grf = 5.0
-                stance_grf = 5.0
+                swing_grf = 8.0
+                stance_grf = 4.0
                 cursorial = 0.25
                 feet_contact_forces = 0.5  # try to reduce huge impacts; might also reduce bounding/hopping behavior
 
