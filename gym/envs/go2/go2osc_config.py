@@ -110,7 +110,8 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                ang_vel_xy = 0.0
+                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
+                ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
@@ -118,6 +119,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.25
+                feet_contact_forces = 0.5  # try to reduce huge impacts; might also reduce bounding/hopping behavior
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15
