@@ -351,8 +351,27 @@ def _(REPO,
         mimetype="image/png", label="Download sum forward reward stds plot"
     )
 
+    final_gait_means_button = mo.download(
+        data=lambda: read_file("final_gait_mean.png"),
+        filename=f"final_gait_mean.png",
+        mimetype="image/png", label="Download sum forward reward means plot"
+    )
+
+    final_gait_duration_means_button = mo.download(
+        data=lambda: read_file("final_gait_duration_mean.png"),
+        filename=f"final_gait_duration_mean.png",
+        mimetype="image/png", label="Download sum forward reward means plot"
+    )
+
+    final_gait_duration_stds_button = mo.download(
+        data=lambda: read_file("final_gait_duration_std.png"),
+        filename=f"final_gait_duration_std.png",
+        mimetype="image/png", label="Download sum forward reward stds plot"
+    )
+
     mo.vstack([disp_means_button, disp_stds_button, upright_means_button, upright_stds_button,
-               sum_forward_reward_means_button, sum_forward_reward_stds_button])
+               sum_forward_reward_means_button, sum_forward_reward_stds_button,
+               final_gait_means_button, final_gait_duration_means_button, final_gait_duration_stds_button])
     return
 
 

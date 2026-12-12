@@ -16,6 +16,19 @@ from gym.utils.task_registry import task_registry
 from gym.utils.gait_classifier import GaitClassifier, GaitResult
 
 
+GAIT_OFFSETS = {
+    "Lateral Sequence Walk": (0.5,0.75,0.25),
+    "Amble": (0.5,0.8,0.3),
+    "Trot": (0.5,0.5,0.0),
+    "Pace":	(0.5,0.0,0.5),
+    "Bound": (0.0,0.5,0.5),
+    "Pronk": (0.0,0.0,0.0),
+    "Canter": (0.7,0.3,0.0),
+    "Transverse Gallop": (0.9,0.5,0.4),
+    "Rotary Gallop": (0.1,0.6,0.5)
+}
+
+
 def get_measure_args(argv=None):
     parser = argparse.ArgumentParser(description="Measure a Go2 policy's response to changing stiffness and damping")
     parser.add_argument("--task", type=str, required=True)
@@ -76,7 +89,7 @@ def setup(args):
 
     # Play-time overrides — small batch, long episodes, no pushes.
     env_cfg.env.num_envs = args.num_envs
-    env_cfg.env.episode_length_s = 5  # changed from 50
+    env_cfg.env.episode_length_s = 3  # changed from 50
     if hasattr(env_cfg, "commands"):
         env_cfg.commands.resampling_time = 9999
     if hasattr(env_cfg, "push_robots"):
@@ -123,11 +136,11 @@ def setup(args):
 
 def add_gait_tracking(env):
     # Add some things to the env to track foot contact history
-    env.cfg.contact_on_force = 0.15
-    env.cfg.contact_off_force = 0.05
+    env.cfg.contact_on_force = 0.5
+    env.cfg.contact_off_force = 0.1
 
     # Set a minimum touch time to prevent infinity from showing up
-    env.cfg.min_touch_time = 0.1  # seconds
+    env.cfg.min_touch_time = 0.05  # seconds
 
     # Create a bunch of buffers for the gait cycle calculations
     # I assume that creating and reusing buffers is better than making and destroying them every timestep
@@ -143,6 +156,7 @@ def add_gait_tracking(env):
         env.leg_lookup[env.LEG_NAMES[l]] = l
 
     env.gait_cycles = [[] for i in range(env.num_envs)]  # variable-length list with gait cycle phase offsets as 3-tuples
+    env.gait_durations = [[] for i in range(env.num_envs)]
 
 
 def update_foot_contacts(env, t):
@@ -176,13 +190,15 @@ def update_foot_contacts(env, t):
         if up > 0:  # more upright than sideways is upright
             if env.recent_foot_contacts[e,env.leg_lookup["FR"]]:
                 cycle_duration = t - env.last_foot_contact_times[e,env.leg_lookup["FR"]]
-                env.gait_cycles[e].append(
-                    (
-                        (env.foot_contact_times[e,env.leg_lookup["FL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
-                        (env.foot_contact_times[e,env.leg_lookup["RR"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
-                        (env.foot_contact_times[e,env.leg_lookup["RL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration
-                    )
+                gait_offsets = (
+                    (env.foot_contact_times[e,env.leg_lookup["FL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
+                    (env.foot_contact_times[e,env.leg_lookup["RR"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
+                    (env.foot_contact_times[e,env.leg_lookup["RL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration
                 )
+                if gait_offsets[0] < 0 or gait_offsets[1] < 0 or gait_offsets[2] < 0:
+                    continue
+                env.gait_cycles[e].append(gait_offsets)
+                env.gait_durations[e].append(cycle_duration)
                 # print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
     # Update old contacts with new contacts
     env.old_foot_contacting.copy_(env.new_foot_contacting)
@@ -207,7 +223,7 @@ def reset_gains(env):
 
 
 def play(env, runner):
-    n_steps = 10 * int(env.max_episode_length)
+    n_steps = int(env.max_episode_length)
     # Capture the starting positions of the envs
     start_root_states = env.root_states[:,:2].clone()
     sum_tracking_reward = torch.zeros_like(env.root_states[:,0])
@@ -218,7 +234,7 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
-        update_foot_contacts(env, (env.max_episode_length * env.dt) * step / n_steps)
+        update_foot_contacts(env, env.max_episode_length_s * step / n_steps)
         sum_tracking_reward += env._reward_tracking_lin_vel()
         if env.exit:
             break
@@ -229,6 +245,7 @@ def play(env, runner):
 
     # Create a buffer for the final average gait for each env
     final_gait = torch.zeros(env.num_envs, 3)  # FL/FR, RR/FR, RL/FR
+    final_gait_duration = torch.zeros(env.num_envs)
     # final_concentration = torch.zeros(env.num_envs, 3)
 
     # Calculate some stats about the gait cycles
@@ -241,15 +258,17 @@ def play(env, runner):
         if len(env.gait_cycles[e]) == 0:
             # final_gait[e,:] = torch.zeros_like(final_gait[e,:])
             # Already zeros
+            # Ideally there'd be a way to distinguish this, but idk how
             continue
-        num_cycles = min(len(env.gait_cycles[e])-1, max_num_cycles)
+        num_cycles = min(len(env.gait_cycles[e]), max_num_cycles)
         for l in range(len(env.LEG_NAMES)-1):
-            sin_mean = sum([math.sin(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
-            cos_mean = sum([math.cos(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(num_cycles)]) / num_cycles
+            sin_mean = sum([math.sin(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(1,num_cycles+1)]) / num_cycles
+            cos_mean = sum([math.cos(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(1,num_cycles+1)]) / num_cycles
             final_gait[e,l] = math.atan2(sin_mean, cos_mean) % (2 * math.pi)
+            final_gait_duration[e] = sum(env.gait_durations[e][-i] for i in range(1,num_cycles+1)) / num_cycles
             # final_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
 
-    return displacement, upright, sum_tracking_reward, final_gait
+    return displacement, upright, sum_tracking_reward, final_gait, final_gait_duration
 
 
 def format_seconds_to_hms(secs):
@@ -276,7 +295,7 @@ if __name__ == "__main__":
         load_run = script_args.load_run
         checkpoint = script_args.checkpoint
         original_cfg = script_args.original_cfg
-        headless = True
+        headless = False
         backend = script_args.backend
         viewer_ui = False
         keyboard = False
@@ -289,7 +308,9 @@ if __name__ == "__main__":
     upright_stds = torch.zeros((k_size, d_size))
     sum_forward_reward_means = torch.zeros((k_size, d_size))
     sum_forward_reward_stds = torch.zeros((k_size, d_size))
-    final_gait_mean = torch.zeros((k_size, d_size, 3))
+    final_gait_means = torch.zeros((k_size, d_size, 3))
+    final_gait_duration_means = torch.zeros((k_size, d_size))
+    final_gait_duration_stds = torch.zeros((k_size, d_size))
     with torch.no_grad():
         env, runner = setup(args)
         # Save the original stiffness and damping values to plot
@@ -315,15 +336,19 @@ if __name__ == "__main__":
                     env.cfg.control.stiffness[key] = stiffness[p_idx]
                     env.cfg.control.damping[key] = damping[d_idx]
                 reset_gains(env)
+                add_gait_tracking(env)  # this also serves to reset gait tracking
 
-                displacement, upright, sum_forward_reward, final_gait = play(env, runner)
+                displacement, upright, sum_forward_reward, final_gait, final_gait_duration = play(env, runner)
+
                 displacement_means[p_idx, d_idx] = torch.mean(displacement)
                 displacement_stds[p_idx, d_idx] = torch.std(displacement)
                 upright_means[p_idx, d_idx] = torch.mean(upright)
                 upright_stds[p_idx, d_idx] = torch.std(upright)
                 sum_forward_reward_means[p_idx, d_idx] = torch.mean(sum_forward_reward)
                 sum_forward_reward_stds[p_idx, d_idx] = torch.std(sum_forward_reward)
-                final_gait_mean[p_idx, d_idx, :] = torch.atan2(torch.sum(torch.sin(final_gait),dim=0), torch.sum(torch.cos(final_gait),dim=0))
+                final_gait_means[p_idx, d_idx, :] = torch.remainder(torch.atan2(torch.sum(torch.sin(final_gait),dim=0), torch.sum(torch.cos(final_gait),dim=0)), 2 * math.pi)
+                final_gait_duration_means[p_idx, d_idx] = torch.mean(final_gait_duration)
+                final_gait_duration_stds[p_idx, d_idx] = torch.std(final_gait_duration)
 
     class DatasetPackage:
         def __init__(self, data, title, cmap_label, cmap_cmap, filename):
@@ -340,7 +365,9 @@ if __name__ == "__main__":
         DatasetPackage(upright_means, "Upright products means", "1 = upright, 0 = sideways, -1 = upside-down", "magma", "upright_mean.png"),
         DatasetPackage(upright_stds, "Upright products stds", "Bigger value = more variation", "magma", "upright_std.png"),
         DatasetPackage(sum_forward_reward_means, "Sum of forward rewards means", "Bigger positive = forward velocity tracked better", "cividis", "sum_forward_reward_mean.png"),
-        DatasetPackage(sum_forward_reward_stds, "Sum of forward rewards stds", "Bigger value = more variation", "cividis", "sum_forward_reward_std.png")
+        DatasetPackage(sum_forward_reward_stds, "Sum of forward rewards stds", "Bigger value = more variation", "cividis", "sum_forward_reward_std.png"),
+        DatasetPackage(final_gait_duration_means, "Final gait cycle duration means", "Time (s)", "Greys", "final_gait_duration_mean.png"),
+        DatasetPackage(final_gait_duration_stds, "Final gait cycle duration stds", "Time (s)", "Greys", "final_gait_duration_std.png")
     ]
 
     # Display the arrays as an image
@@ -361,8 +388,8 @@ if __name__ == "__main__":
 
     # Manually set up the gait diagram
     plt.clf()
-    print(final_gait_mean)
-    plt.imshow((torch.flip(final_gait_mean, [0]) + math.pi) / (2 * math.pi), interpolation='nearest', aspect='auto',
+    print(final_gait_means)
+    plt.imshow((torch.flip(final_gait_means, [0])) / (2 * math.pi), interpolation='nearest', aspect='auto',
                extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
                        torch.max(stiffness).item()])
     plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
