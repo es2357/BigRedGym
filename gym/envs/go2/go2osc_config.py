@@ -55,10 +55,10 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {}
-            #     "p_gains": [0.9, 1.1],
-            #     "d_gains": [0.9, 1.1],
-            # }
+            scale_ranges = {#}
+                "p_gains": [0.9, 1.1],
+                "d_gains": [0.9, 1.1],
+            }
 
     # class reward_settings(Go2Cfg.reward_settings):
     #     max_contact_force = 600.0

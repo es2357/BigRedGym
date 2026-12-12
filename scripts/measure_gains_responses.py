@@ -26,6 +26,8 @@ GAIT_OFFSETS = {
     #"Rot Gallop": (0.1,0.6,0.5)
 }  # Trot, Pace, Bound, and Pronk are the real points of interest
 
+GAIT_ORDER = list(GAIT_OFFSETS.keys())
+
 GAIT_SIMILARITY_THRESHOLD = 0.5  # estimated based on the results of gait_distances_test.py
 
 
@@ -321,6 +323,7 @@ if __name__ == "__main__":
     final_gait_means = torch.zeros((k_size, d_size, 3))
     # TODO: Track the dispersion/variance of gaits between envs
     # TODO: Should probably turn this into distribution tracking instead of mean and std dev
+    final_gait_distribution = torch.zeros((k_size, d_size, len(GAIT_OFFSETS.keys())+1))
     final_gait_duration_means = torch.zeros((k_size, d_size))
     final_gait_duration_stds = torch.zeros((k_size, d_size))
     with torch.no_grad():
