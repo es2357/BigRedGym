@@ -13,20 +13,20 @@ import matplotlib.pyplot as plt
 from gym.utils.helpers import set_seed
 from gym.utils.task_registry import task_registry
 
-from gym.utils.gait_classifier import GaitClassifier, GaitResult
-
 
 GAIT_OFFSETS = {
-    "Lateral Sequence Walk": (0.5,0.75,0.25),
+    "Lat Seq Walk": (0.5,0.75,0.25),
     "Amble": (0.5,0.8,0.3),
     "Trot": (0.5,0.5,0.0),
     "Pace":	(0.5,0.0,0.5),
     "Bound": (0.0,0.5,0.5),
     "Pronk": (0.0,0.0,0.0),
     "Canter": (0.7,0.3,0.0),
-    "Transverse Gallop": (0.9,0.5,0.4),
-    "Rotary Gallop": (0.1,0.6,0.5)
+    "Trans Gallop": (0.9,0.5,0.4),
+    "Rot Gallop": (0.1,0.6,0.5)
 }
+
+GAIT_SIMILARITY_THRESHOLD = 0.2
 
 
 def get_measure_args(argv=None):
@@ -199,7 +199,7 @@ def update_foot_contacts(env, t):
                     continue
                 env.gait_cycles[e].append(gait_offsets)
                 env.gait_durations[e].append(cycle_duration)
-                # print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
+                print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
     # Update old contacts with new contacts
     env.old_foot_contacting.copy_(env.new_foot_contacting)
 
@@ -275,6 +275,16 @@ def format_seconds_to_hms(secs):
     minutes, seconds = divmod(int(secs), 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours:d}:{minutes:02d}:{seconds:02d}"
+
+
+def gait_distance(gait_1, gait_2):
+    # Distance (angle-corrected) for two gaits, represented by 3-tuple gait offsets
+    distdist = 0
+    for i in range(3):
+        min_angle = min(gait_1[i], gait_2[i])
+        max_angle = max(gait_1[i], gait_2[i])
+        distdist += (min(abs(1.0 - max_angle - min_angle), max_angle - min_angle))**2
+    return math.sqrt(distdist)
 
 
 if __name__ == "__main__":
