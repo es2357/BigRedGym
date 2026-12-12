@@ -1,6 +1,15 @@
 # Create a distance matrix of all the different gaits
 # Just as a diagnostic tool
 
+# Lesson:
+# Pace, Trot, Bound, and Pronk are all equally far away from one another
+# They kind of cover everything else
+# So we can say things like "walking is sort of a bound-pronk"
+# And "galloping is like pronking with pacing and trotting thrown in"
+# And "canter is sort of pacing and bounding"
+# The big four are 0.7 units away from one another, so that's near the maximum that you could go
+# 0.5 might be a reasonable cutoff, or it might be a little high
+
 import torch
 import matplotlib.pyplot as plt
 

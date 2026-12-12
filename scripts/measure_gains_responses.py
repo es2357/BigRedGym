@@ -15,18 +15,18 @@ from gym.utils.task_registry import task_registry
 
 
 GAIT_OFFSETS = {
-    "Lat Seq Walk": (0.5,0.75,0.25),
-    "Amble": (0.5,0.8,0.3),
+    #"Lat Seq Walk": (0.5,0.75,0.25),
+    #"Amble": (0.5,0.8,0.3),
     "Trot": (0.5,0.5,0.0),
     "Pace":	(0.5,0.0,0.5),
     "Bound": (0.0,0.5,0.5),
     "Pronk": (0.0,0.0,0.0),
-    "Canter": (0.7,0.3,0.0),
-    "Trans Gallop": (0.9,0.5,0.4),
-    "Rot Gallop": (0.1,0.6,0.5)
-}
+    #"Canter": (0.7,0.3,0.0),
+    #"Trans Gallop": (0.9,0.5,0.4),
+    #"Rot Gallop": (0.1,0.6,0.5)
+}  # Trot, Pace, Bound, and Pronk are the real points of interest
 
-GAIT_SIMILARITY_THRESHOLD = 0.2
+GAIT_SIMILARITY_THRESHOLD = 0.5  # estimated based on the results of gait_distances_test.py
 
 
 def get_measure_args(argv=None):
@@ -319,6 +319,8 @@ if __name__ == "__main__":
     sum_forward_reward_means = torch.zeros((k_size, d_size))
     sum_forward_reward_stds = torch.zeros((k_size, d_size))
     final_gait_means = torch.zeros((k_size, d_size, 3))
+    # TODO: Track the dispersion/variance of gaits between envs
+    # TODO: Should probably turn this into distribution tracking instead of mean and std dev
     final_gait_duration_means = torch.zeros((k_size, d_size))
     final_gait_duration_stds = torch.zeros((k_size, d_size))
     with torch.no_grad():
@@ -356,6 +358,7 @@ if __name__ == "__main__":
                 upright_stds[p_idx, d_idx] = torch.std(upright)
                 sum_forward_reward_means[p_idx, d_idx] = torch.mean(sum_forward_reward)
                 sum_forward_reward_stds[p_idx, d_idx] = torch.std(sum_forward_reward)
+                # TODO: probably categorize gaits here
                 final_gait_means[p_idx, d_idx, :] = torch.remainder(torch.atan2(torch.sum(torch.sin(final_gait),dim=0), torch.sum(torch.cos(final_gait),dim=0)), 2 * math.pi)
                 final_gait_duration_means[p_idx, d_idx] = torch.mean(final_gait_duration)
                 final_gait_duration_stds[p_idx, d_idx] = torch.std(final_gait_duration)
@@ -398,7 +401,7 @@ if __name__ == "__main__":
 
     # Manually set up the gait diagram
     plt.clf()
-    print(final_gait_means)
+    # TODO: Categorize each of the gaits
     plt.imshow((torch.flip(final_gait_means, [0])) / (2 * math.pi), interpolation='nearest', aspect='auto',
                extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
                        torch.max(stiffness).item()])
