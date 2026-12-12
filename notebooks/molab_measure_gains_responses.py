@@ -116,8 +116,8 @@ def _(mo):
 @app.cell
 def _():
     # --- edit, run this cell, then run the next one --------------------------
-    BRANCH = "controller-gains-tweaks"
-    REPO_URL = "https://github.com/Real-Human-1000/BigRedGym"
+    BRANCH = "feature/gait-sweep"
+    REPO_URL = "https://github.com/es2357/BigRedGym"
     return BRANCH, REPO_URL
 
 
