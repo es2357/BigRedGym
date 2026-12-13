@@ -352,9 +352,9 @@ def _(REPO,
     )
 
     final_gait_means_button = mo.download(
-        data=lambda: read_file("final_gait_mean.png"),
-        filename=f"final_gait_mean.png",
-        mimetype="image/png", label="Download final gait means plot"
+        data=lambda: read_file("final_gait_distribution.png"),
+        filename=f"final_gait_distribution.png",
+        mimetype="image/png", label="Download final gait distribution plot"
     )
 
     final_gait_duration_means_button = mo.download(
