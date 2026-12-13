@@ -248,6 +248,7 @@ def play(env, runner):
     displacement = torch.sum(env.commands[:,:2] * (env.root_states[:,:2] - start_root_states), axis=1)  # num envs x 2 --> root planar position 2-vectors
     upright = torch.sum(env.gravity_vec * env.projected_gravity, axis=1)  # 1 if upright, 0 if sideways, -1 if flipped
 
+
     # Create a buffer for the final average gait for each env
     final_gait = torch.zeros(env.num_envs, 3)  # FL/FR, RR/FR, RL/FR
     final_gait_duration = torch.zeros(env.num_envs)
@@ -264,12 +265,15 @@ def play(env, runner):
             # final_gait[e,:] = torch.zeros_like(final_gait[e,:])
             # Already zeros
             # Ideally there'd be a way to distinguish this, but idk how
+            # Maybe use negative numbers
+            # final_gait[e,:] = -1
+            # final_gait_duration[e] = -1
             continue
         num_cycles = min(len(env.gait_cycles[e]), max_num_cycles)
         for l in range(len(env.LEG_NAMES)-1):
             sin_mean = sum([math.sin(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(1,num_cycles+1)]) / num_cycles
             cos_mean = sum([math.cos(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(1,num_cycles+1)]) / num_cycles
-            final_gait[e,l] = math.atan2(sin_mean, cos_mean) % (2 * math.pi)
+            final_gait[e,l] = (math.atan2(sin_mean, cos_mean) % (2 * math.pi)) / (2 * math.pi)
             final_gait_duration[e] = sum(env.gait_durations[e][-i] for i in range(1,num_cycles+1)) / num_cycles
             # final_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
 
@@ -292,6 +296,7 @@ def gait_distance(gait_1, gait_2):
     max_angles = torch.maximum(gait_1, gait_2)
     delta = max_angles - min_angles
     diff = torch.minimum(torch.abs(1.0 - delta), delta)
+    print(diff)
     return torch.sqrt(torch.sum(torch.pow(diff, 2), dim=1))
 
 
@@ -364,18 +369,22 @@ if __name__ == "__main__":
 
                 displacement, upright, sum_forward_reward, final_gait, final_gait_duration = play(env, runner)
 
+                print(final_gait)
+
                 displacement_means[p_idx, d_idx] = torch.mean(displacement)
                 displacement_stds[p_idx, d_idx] = torch.std(displacement)
                 upright_means[p_idx, d_idx] = torch.mean(upright)
                 upright_stds[p_idx, d_idx] = torch.std(upright)
                 sum_forward_reward_means[p_idx, d_idx] = torch.mean(sum_forward_reward)
                 sum_forward_reward_stds[p_idx, d_idx] = torch.std(sum_forward_reward)
+
                 # Look through defined gaits to find distances
                 for g in range(len(GAIT_ORDER)):
                     this_gait = torch.zeros_like(final_gait)
                     for i in range(3):
                         this_gait[:, i] = GAIT_OFFSETS[GAIT_ORDER[g]][i]
                     final_gait_distances[:,g] = gait_distance(final_gait, this_gait)
+                print(final_gait_distances)
                 min_values, min_indices = torch.min(final_gait_distances, dim=1)
                 final_gait_categories = min_indices
                 final_gait_categories[min_values > GAIT_SIMILARITY_THRESHOLD] = len(GAIT_ORDER)
@@ -425,6 +434,8 @@ if __name__ == "__main__":
     # Manually set up the gait diagrams
     # Create an image based on the distribution info
     # Assign colors to each gait (with no gait = pure white)
+    print(final_gait_distribution)
+    print(final_gait_means)
     gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.5))) for i in range(len(GAIT_ORDER))]
     gait_distribution_img = torch.zeros((k_size, d_size, 3))
     for g in range(len(GAIT_ORDER)):
@@ -453,7 +464,7 @@ if __name__ == "__main__":
     # Gait means plot
     # Necessary b/c circular mean
     # plt.clf()
-    # plt.imshow((torch.flip(final_gait_means, [0])) / (2 * math.pi), interpolation='nearest', aspect='auto',
+    # plt.imshow((torch.flip(final_gait_means, [0])), interpolation='nearest', aspect='auto',
     #            extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
     #                    torch.max(stiffness).item()])
     # plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
