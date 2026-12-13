@@ -105,7 +105,37 @@ def test_sampling_uses_named_feet_and_force_magnitudes(classifier):
     assert runner.action_calls == 3
     assert [row[0] for row in classifier.updates] == pytest.approx([0, 0.1, 0.2, 0.3])
     for _, forces, _ in classifier.updates:
-        np.testing.assert_allclose(forces, [12.0, 5.0, 14.0, 13.0])
+        np.testing.assert_allclose(forces, [5.0, 12.0, 13.0, 14.0])
+
+
+def test_asymmetric_footfalls_use_front_right_reference():
+    # A one-second gait with distinct touchdown offsets from FR. Symmetric
+    # templates alone cannot distinguish the FR reference from a mirrored one.
+    touchdown_offsets = {"FR_foot": 0, "FL_foot": 3, "RR_foot": 4, "RL_foot": 1}
+
+    def contacts_at_step(env):
+        env.contact_forces.zero_()
+        if env.common_step_counter < 10:
+            return
+        cycle_step = (env.common_step_counter - 10) % 10
+        for name, offset in touchdown_offsets.items():
+            if cycle_step == offset:
+                index = env.robot_layout.body_indices((name,))[0]
+                env.contact_forces[0, index, 2] = 10.0
+
+    env = FakeEnv(on_step=contacts_at_step)
+    env.contact_forces.zero_()
+    result, _ = _run(env, duration=4.0)
+
+    assert result.valid
+    assert result.label == "Trot"
+    assert result.relative_phases == pytest.approx(
+        np.array([0.3, 0.4, 0.1]) * 2 * np.pi
+    )
+    assert result.cycle_period_s == pytest.approx(1.0)
+    assert result.cycles_used == 2
+    assert result.time_s == pytest.approx(4.0)
+    assert "RPD (FL, RR, RL relative to FR) [rad]:" in driver.format_result(result)
 
 
 def test_counter_rewind_clears_manual_reset_history(classifier):

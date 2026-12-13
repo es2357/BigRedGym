@@ -114,6 +114,7 @@ def test_missing_leg_does_not_receive_a_gait_label():
     assert results[-1].relative_phases is None
     assert results[-1].nearest_gait is None
     assert results[-1].distance is None
+    assert results[-1].reason == "No matching RR touchdown"
 
 
 def test_missing_partner_clears_a_previously_valid_gait():
