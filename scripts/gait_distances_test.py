@@ -22,11 +22,19 @@ if __name__ == "__main__":
 
     distances = torch.zeros(num_gaits, num_gaits)
 
-    for gait_1 in range(num_gaits):
-        print(f"{100 * gait_1 / num_gaits:.1f}% done")
-        for gait_2 in range(num_gaits):
-            dist = gait_distance(GAIT_OFFSETS[GAIT_ORDER[gait_1]], GAIT_OFFSETS[GAIT_ORDER[gait_2]])
-            distances[gait_1, gait_2] = dist
+    gaits_tensor = torch.zeros(num_gaits, 3)
+    for g in range(num_gaits):
+        for i in range(3):
+            gaits_tensor[g,i] = GAIT_OFFSETS[GAIT_ORDER[g]][i]
+
+    for g in range(num_gaits):
+        print(f"Gait {GAIT_ORDER[g]}: {100 * g / num_gaits:.1f}% done")
+        new_gait = torch.zeros_like(gaits_tensor)
+        for i in range(3):
+            new_gait[:,i] = GAIT_OFFSETS[GAIT_ORDER[g]][i]
+        distances[:,g] = gait_distance(gaits_tensor, new_gait)
+
+    print(distances)
 
     plt.imshow(distances, cmap='viridis', interpolation='nearest', aspect='auto')
     cbar = plt.colorbar()
