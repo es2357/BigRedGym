@@ -296,7 +296,6 @@ def gait_distance(gait_1, gait_2):
     max_angles = torch.maximum(gait_1, gait_2)
     delta = max_angles - min_angles
     diff = torch.minimum(torch.abs(1.0 - delta), delta)
-    print(diff)
     return torch.sqrt(torch.sum(torch.pow(diff, 2), dim=1))
 
 
@@ -369,8 +368,6 @@ if __name__ == "__main__":
 
                 displacement, upright, sum_forward_reward, final_gait, final_gait_duration = play(env, runner)
 
-                print(final_gait)
-
                 displacement_means[p_idx, d_idx] = torch.mean(displacement)
                 displacement_stds[p_idx, d_idx] = torch.std(displacement)
                 upright_means[p_idx, d_idx] = torch.mean(upright)
@@ -384,7 +381,6 @@ if __name__ == "__main__":
                     for i in range(3):
                         this_gait[:, i] = GAIT_OFFSETS[GAIT_ORDER[g]][i]
                     final_gait_distances[:,g] = gait_distance(final_gait, this_gait)
-                print(final_gait_distances)
                 min_values, min_indices = torch.min(final_gait_distances, dim=1)
                 final_gait_categories = min_indices
                 final_gait_categories[min_values > GAIT_SIMILARITY_THRESHOLD] = len(GAIT_ORDER)
@@ -435,7 +431,6 @@ if __name__ == "__main__":
     # Create an image based on the distribution info
     # Assign colors to each gait (with no gait = pure white)
     print(final_gait_distribution)
-    print(final_gait_means)
     gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.5))) for i in range(len(GAIT_ORDER))]
     gait_distribution_img = torch.zeros((k_size, d_size, 3))
     for g in range(len(GAIT_ORDER)):
@@ -476,3 +471,5 @@ if __name__ == "__main__":
     # # plt.show()
     # plt.savefig("final_gait_mean.png")
 
+    # TODO: record transition gaits from unstable final gaits (dispersion; white). Separate out envs with too few gaits (black color)
+    #   Pick some points and generate bar plots to show distributions
