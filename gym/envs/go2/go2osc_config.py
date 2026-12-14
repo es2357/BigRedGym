@@ -18,7 +18,7 @@ class Go2OscCfg(Go2Cfg):
         # stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
         # damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
         stiffness = {"hip": 30.0, "thigh": 30.0, "calf": 30.0}
-        damping = {"hip": 0.8, "thigh": 0.8, "calf": 0.8}
+        damping = {"hip": 4.0, "thigh": 4.0, "calf": 4.0}
         
         ctrl_frequency = 50
         desired_sim_frequency = 500
