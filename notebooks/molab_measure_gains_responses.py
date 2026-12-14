@@ -235,6 +235,7 @@ def _():
     MAX_KD = 5
     NUM_KP = 25
     NUM_KD = 50
+    SPEED = 1.5
     return (
         DEVICE,
         MIN_KP,
@@ -243,6 +244,7 @@ def _():
         MAX_KD,
         NUM_KP,
         NUM_KD,
+        SPEED,
         NUM_ENVS,
     )
 
@@ -258,6 +260,7 @@ def _(
         MAX_KD,
         NUM_KP,
         NUM_KD,
+        SPEED,
         NUM_ENVS,
         REPO,
         TASK,
@@ -268,12 +271,13 @@ def _(
     _cmd += ["scripts/measure_gains_responses.py"]
     _cmd += ["--task", TASK, "--device", DEVICE, "--headless"]
     _cmd += ["--num_envs", str(int(NUM_ENVS))]
-    _cmd += ["--min_kp", str(int(MIN_KP))]
-    _cmd += ["--max_kp", str(int(MAX_KP))]
-    _cmd += ["--min_kd", str(int(MIN_KD))]
-    _cmd += ["--max_kd", str(int(MAX_KD))]
+    _cmd += ["--min_kp", str(float(MIN_KP))]
+    _cmd += ["--max_kp", str(float(MAX_KP))]
+    _cmd += ["--min_kd", str(float(MIN_KD))]
+    _cmd += ["--max_kd", str(float(MAX_KD))]
     _cmd += ["--num_kp", str(int(NUM_KP))]
     _cmd += ["--num_kd", str(int(NUM_KD))]
+    _cmd += ["--speed", str(float(SPEED))]
     if EXPERIMENT_NAME.strip():
         _cmd += ["--experiment_name", EXPERIMENT_NAME.strip()]
 

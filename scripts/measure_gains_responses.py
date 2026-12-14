@@ -48,6 +48,7 @@ def get_measure_args(argv=None):
     parser.add_argument("--max_kd", type=float, default=5.0)
     parser.add_argument("--num_kp", type=int, default=25)
     parser.add_argument("--num_kd", type=int, default=50)
+    parser.add_argument("--speed", type=float, default=1.5)
     parser.add_argument(
         "--experiment_name",
         type=str,
@@ -359,7 +360,7 @@ if __name__ == "__main__":
                 env.reset()
                 # Start with forward command
                 env.commands[:] = 0.0
-                env.commands[:, 0] = 1.5  # mid-range command value
+                env.commands[:, 0] = script_args.speed
                 # Reset the stiffness and damping
                 # Referencing the keys of the dicts allows this to work for any robot
                 for key in env.cfg.control.stiffness.keys():
@@ -421,6 +422,8 @@ if __name__ == "__main__":
         DatasetPackage(final_gait_duration_stds, "Final gait cycle duration stds", "Time (s)", "Greys", "final_gait_duration_std.png")
     ]
 
+    conditions_str = f"Envs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency:.2g}; Speed: {script_args.speed:.2g} m/s"
+
     # Display the arrays as an image
     for dataset in datasets:
         plt.clf()
@@ -432,7 +435,7 @@ if __name__ == "__main__":
         plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
         plt.xlabel("Damping (derivative gain)")
         plt.ylabel("Stiffness (proportional gain)")
-        plt.title(f"{dataset.title}\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
+        plt.title(f"{dataset.title}\n" + conditions_str)
         plt.legend(loc='lower right')
         # plt.show()
         plt.savefig(dataset.filename)
@@ -481,7 +484,7 @@ if __name__ == "__main__":
     plt.xlabel("Stiffness, Damping Gains")
     plt.ylabel("Proportion of trials")
     plt.title(
-        f"Gait Distributions for some Gain Combos\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
+        f"Gait Distributions for some Gain Combos\n" + conditions_str)
     # plt.legend(loc="lower left")
     plt.savefig("points_gait_distributions.png")
 
@@ -501,7 +504,7 @@ if __name__ == "__main__":
     plt.xlabel("Damping (derivative gain)")
     plt.ylabel("Stiffness (proportional gain)")
     plt.title(
-        f"Distribution of Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
+        f"Distribution of Final Gait\n" + conditions_str)
     handles = [mark[0], focus_points[0]]
     # for g in range(len(augmented_gait_order)):
     #     handles.append(mpatches.Patch(color=gait_colors[g], label=augmented_gait_order[g]))
