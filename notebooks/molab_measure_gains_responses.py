@@ -178,6 +178,7 @@ def _(REPO, mo, os):
     # Or whatever folder is inside the task's log folder
     TASK = "go2trot"  # go2trot | mini_cheetah | humanoid | pendulum ...
     EXPERIMENT_NAME = ""  # blank -> the task's default
+    ORIGINAL_CFG = True
 
     if not EXPERIMENT_NAME.strip():
         EXPERIMENT_NAME = TASK
@@ -191,7 +192,7 @@ def _(REPO, mo, os):
     file_button = mo.ui.file(kind="button", filetypes=[".zip"], multiple=False)
     mo.vstack([file_button])
 
-    return (TASK, EXPERIMENT_NAME, file_button)
+    return (TASK, EXPERIMENT_NAME, ORIGINAL_CFG, file_button)
 
 
 @app.cell
@@ -264,6 +265,7 @@ def _(
         NUM_ENVS,
         REPO,
         TASK,
+        ORIGINAL_CFG,
         subprocess,
 ):
     # --- run this cell to train the policy! notice the outputs, what do you think they mean? --------------------------
@@ -280,6 +282,8 @@ def _(
     _cmd += ["--speed", str(float(SPEED))]
     if EXPERIMENT_NAME.strip():
         _cmd += ["--experiment_name", EXPERIMENT_NAME.strip()]
+    if ORIGINAL_CFG:
+        _cmd += ["--original_cfg"]
 
     # Force the ENV to not buffer outputs from Python, so we can see them live
     ENV["PYTHONUNBUFFERED"] = "1"

@@ -34,6 +34,7 @@ GAIT_SIMILARITY_THRESHOLD = 0.3  # max distance from any gait; estimated based o
 GAIT_CONCENTRATION_THRESHOLD = 0.5  # min avg of variation for leg offsets to be a consistent gait; 0 = inconsistent, 1 = consistent
 MIN_GAIT_CYCLES = 5  # minimum number of gait cycles needed to be successful
 
+focus_points = [(20,0.5),(20,4.5),(45,2.0),(40,4.5),(30,2.5),(40,3.0),(25,1.0)]
 
 
 def get_measure_args(argv=None):
@@ -460,7 +461,13 @@ if __name__ == "__main__":
             gait_distribution_img[:,:,i] += gait_colors[g][i] * final_gait_distribution[:,:,g] / env.num_envs
 
     # Generate some individual-point distribution plots
-    focus_points = [(20,0.5),(20,4.5),(40,0.5),(40,4.5),(30,2.5)]
+    # Add the original trained Kp,Kd if it isn't already in the list of focus_points
+    already_in = False
+    for p in focus_points:
+        if p[0] == orig_stiffness and p[1] == orig_damping:
+            already_in = True
+    if not already_in:
+        focus_points = [(orig_stiffness, orig_damping)] + focus_points
     focus_points_idxs = [(torch.argmin(torch.abs(stiffness - p[0])), torch.argmin(torch.abs(damping - p[1]))) for p in focus_points]
     print("Nearest focus points: ", [(stiffness[p[0]], damping[p[1]]) for p in focus_points_idxs])
     focus_points_strings = [f"({p[0]:.2g},{p[1]:.2g})" for p in focus_points]
@@ -494,7 +501,7 @@ if __name__ == "__main__":
                extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
                        torch.max(stiffness).item()])
     mark = plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
-    focus_points = plt.plot([p[1] for p in focus_points], [p[0] for p in focus_points], 'x', markerfacecolor='none', markeredgecolor='green', label="POI")
+    focus_points = plt.plot([p[1] for p in focus_points], [p[0] for p in focus_points], 'x', markerfacecolor='none', markeredgecolor='limegreen', label="POI")
 
     sm = plt.cm.ScalarMappable(cmap=gait_cmap, norm=gait_cmap_norm)
     cbar = plt.colorbar(sm, ax=plt.gca())  # label=""
