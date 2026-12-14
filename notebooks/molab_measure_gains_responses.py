@@ -369,9 +369,16 @@ def _(REPO,
         mimetype="image/png", label="Download final gait duration stds plot"
     )
 
+    points_gaits_distributions_button = mo.download(
+        data=lambda: read_file("points_gait_distributions.png"),
+        filename=f"points_gait_distributions.png",
+        mimetype="image/png", label="Download points gait distributions plot"
+    )
+
     mo.vstack([disp_means_button, disp_stds_button, upright_means_button, upright_stds_button,
                sum_forward_reward_means_button, sum_forward_reward_stds_button,
-               final_gait_means_button, final_gait_duration_means_button, final_gait_duration_stds_button])
+               final_gait_means_button, final_gait_duration_means_button, final_gait_duration_stds_button,
+               points_gaits_distributions_button])
     return
 
 

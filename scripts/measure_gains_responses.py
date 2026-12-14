@@ -9,7 +9,7 @@ import math
 
 import torch
 import matplotlib.pyplot as plt
-from matplotlib.colors import hsv_to_rgb
+from matplotlib.colors import hsv_to_rgb, ListedColormap, BoundaryNorm
 import matplotlib.patches as mpatches
 
 from gym.utils.helpers import set_seed
@@ -433,21 +433,57 @@ if __name__ == "__main__":
         plt.xlabel("Damping (derivative gain)")
         plt.ylabel("Stiffness (proportional gain)")
         plt.title(f"{dataset.title}\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-        plt.legend()
+        plt.legend(loc='lower right')
         # plt.show()
         plt.savefig(dataset.filename)
 
     # Manually set up the gait diagrams
+    augmented_gait_order = GAIT_ORDER + ["Transition", "Failed"]
     # Create an image based on the distribution info
     # Assign colors to each gait (with no gait = pure white)
     print(final_gait_distribution)
-    gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.5))) for i in range(len(GAIT_ORDER))]
-    gait_colors += [(1,1,1), (0,0,0)]
+    gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.75))) for i in range(len(GAIT_ORDER))]
+    gait_colors += [(0.9,0.9,0.9), (0.1,0.1,0.1)]
+
+    # Create a colormap and labels to use with plots
+    gait_cmap = ListedColormap(gait_colors)
+    gait_cmap_norm = BoundaryNorm(torch.arange(start=-0.5, end=len(augmented_gait_order)+0.5, step=1.0), gait_cmap.N+1)
+    # We need the number to be the number of colors + 1 because of the fence-post problem
+
     gait_distribution_img = torch.zeros((k_size, d_size, 3))
     # Add color for the prototypical gaits, transition, and failure
     for g in range(len(GAIT_ORDER)+2):
         for i in range(3):
             gait_distribution_img[:,:,i] += gait_colors[g][i] * final_gait_distribution[:,:,g] / env.num_envs
+
+    # Generate some individual-point distribution plots
+    focus_points = [(20,0.5),(20,4.5),(40,0.5),(40,4.5),(30,2.5)]
+    focus_points_idxs = [(torch.argmin(torch.abs(stiffness - p[0])), torch.argmin(torch.abs(damping - p[1]))) for p in focus_points]
+    print("Nearest focus points: ", [(stiffness[p[0]], damping[p[1]]) for p in focus_points_idxs])
+    focus_points_strings = [f"({p[0]:.2g},{p[1]:.2g})" for p in focus_points]
+    plt.clf()
+    points_gait_values = torch.zeros(len(focus_points))
+    bottom = torch.zeros(len(focus_points))
+
+    for g in range(len(augmented_gait_order)):
+        # Get the focus point category values
+        for p in range(len(focus_points)):
+            pt_idxs = focus_points_idxs[p]
+            points_gait_values[p] = final_gait_distribution[pt_idxs[0], pt_idxs[1], g] / env.num_envs
+        plt.bar(focus_points_strings, points_gait_values, 0.5, label=augmented_gait_order[g], bottom=bottom, color=gait_colors[g])
+        bottom += points_gait_values
+
+    sm = plt.cm.ScalarMappable(cmap=gait_cmap, norm=gait_cmap_norm)
+    cbar = plt.colorbar(sm, ax=plt.gca())  # label=""
+    cbar.ax.set_yticks(range(len(augmented_gait_order)))
+    cbar.ax.set_yticklabels(augmented_gait_order)
+
+    plt.xlabel("Stiffness, Damping Gains")
+    plt.ylabel("Proportion of trials")
+    plt.title(
+        f"Gait Distributions for some Gain Combos\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
+    # plt.legend(loc="lower left")
+    plt.savefig("points_gait_distributions.png")
 
     # Gait distribution plot
     plt.clf()
@@ -455,33 +491,20 @@ if __name__ == "__main__":
                extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
                        torch.max(stiffness).item()])
     mark = plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
+    focus_points = plt.plot([p[1] for p in focus_points], [p[0] for p in focus_points], 'x', markerfacecolor='none', markeredgecolor='green', label="POI")
+
+    sm = plt.cm.ScalarMappable(cmap=gait_cmap, norm=gait_cmap_norm)
+    cbar = plt.colorbar(sm, ax=plt.gca())  # label=""
+    cbar.ax.set_yticks(range(len(augmented_gait_order)))
+    cbar.ax.set_yticklabels(augmented_gait_order)
+
     plt.xlabel("Damping (derivative gain)")
     plt.ylabel("Stiffness (proportional gain)")
     plt.title(
         f"Distribution of Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-    handles = [mark[0]]#[m.get_label() for m in mark]
-    for g in range(len(GAIT_ORDER)):
-        handles.append(mpatches.Patch(color=gait_colors[g], label=GAIT_ORDER[g]))
-    handles.append(mpatches.Patch(color=gait_colors[-2], label="Transition"))
-    handles.append(mpatches.Patch(color=gait_colors[-1], label="Failed"))
-    plt.legend(handles=handles)
+    handles = [mark[0], focus_points[0]]
+    # for g in range(len(augmented_gait_order)):
+    #     handles.append(mpatches.Patch(color=gait_colors[g], label=augmented_gait_order[g]))
+    plt.legend(handles=handles, loc='lower right')
     # plt.show()
     plt.savefig("final_gait_distribution.png")
-
-    # Gait means plot
-    # Necessary b/c circular mean
-    # plt.clf()
-    # plt.imshow((torch.flip(final_gait_means, [0])), interpolation='nearest', aspect='auto',
-    #            extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
-    #                    torch.max(stiffness).item()])
-    # plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
-    # plt.xlabel("Damping (derivative gain)")
-    # plt.ylabel("Stiffness (proportional gain)")
-    # plt.title(
-    #     f"Mean Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-    # plt.legend()
-    # # plt.show()
-    # plt.savefig("final_gait_mean.png")
-
-    # TODO: record transition gaits from unstable final gaits (dispersion; white). Separate out envs with too few gaits (black color)
-    #   Pick some points and generate bar plots to show distributions
