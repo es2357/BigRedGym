@@ -188,24 +188,42 @@ def update_foot_contacts(env, t):
     env.last_foot_contact_times.copy_(env.foot_contact_times)
     env.foot_contact_times[env.recent_foot_contacts] = t
 
-    # If the front right foot touched down, calculate the phase differences and report the cycle
-    for e in range(env.num_envs):
-        # Check if this env is still upright
-        up = torch.sum(env.gravity_vec * env.projected_gravity, axis=1)[e].item()
-        if up > 0:  # more upright than sideways is upright
-            if env.recent_foot_contacts[e,env.leg_lookup["FR"]]:
-                cycle_duration = t - env.last_foot_contact_times[e,env.leg_lookup["FR"]]
-                gait_offsets = (
-                    (env.foot_contact_times[e,env.leg_lookup["FL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
-                    (env.foot_contact_times[e,env.leg_lookup["RR"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration,
-                    (env.foot_contact_times[e,env.leg_lookup["RL"]] - env.last_foot_contact_times[e,env.leg_lookup["FR"]]) / cycle_duration
-                )
-                if gait_offsets[0] < 0 or gait_offsets[1] < 0 or gait_offsets[2] < 0:
-                    continue
-                env.gait_cycles[e].append(gait_offsets)
-                env.gait_durations[e].append(cycle_duration)
-                # print(f"Gait completed! ({cycle_duration:.2f} seconds), ({env.gait_cycles[e][-1][0]:.2f},{env.gait_cycles[e][-1][1]:.2f},{env.gait_cycles[e][-1][2]:.2f})")
-    # Update old contacts with new contacts
+    fr = env.leg_lookup["FR"]
+    partners = [env.leg_lookup[leg] for leg in ("FL", "RR", "RL")]
+
+    # Calculate uprightness once for the entire batch.
+    upright = (env.gravity_vec * env.projected_gravity).sum(dim=1)
+
+    previous_fr = env.last_foot_contact_times[:, fr]
+    periods = t - previous_fr
+    candidates = (upright > 0) & env.recent_foot_contacts[:, fr]
+
+    # Inactive rows can have zero periods at startup.
+    denominators = torch.where(
+        candidates, periods, torch.ones_like(periods)
+    )
+
+    # Calculate FL, RR, RL phases relative to FR for every robot.
+    phases = (
+        env.foot_contact_times[:, partners] - previous_fr[:, None]
+    ) / denominators[:, None]
+
+    valid = candidates & ~(phases < 0).any(dim=1)
+
+    # Transfer all results to CPU together, once per control step.
+    snapshot = torch.cat(
+        (
+            valid[:, None].to(periods.dtype),
+            periods[:, None],
+            phases,
+        ),
+        dim=1,
+    ).detach().cpu()
+
+    # This loop only handles accepted events, using CPU values.
+    for e in snapshot[:, 0].nonzero(as_tuple=True)[0].tolist():
+        env.gait_cycles[e].append(tuple(snapshot[e, 2:].unbind()))
+        env.gait_durations[e].append(snapshot[e, 1])
     env.old_foot_contacting.copy_(env.new_foot_contacting)
 
 
