@@ -9,7 +9,7 @@ import math
 
 import torch
 import matplotlib.pyplot as plt
-from matplotlib.colors import hsv_to_rgb
+from matplotlib.colors import hsv_to_rgb, ListedColormap, BoundaryNorm
 import matplotlib.patches as mpatches
 
 from gym.utils.helpers import set_seed
@@ -30,8 +30,11 @@ GAIT_OFFSETS = {
 
 GAIT_ORDER = list(GAIT_OFFSETS.keys())
 
-GAIT_SIMILARITY_THRESHOLD = 0.4  # estimated based on the results of gait_distances_test.py
+GAIT_SIMILARITY_THRESHOLD = 0.3  # max distance from any gait; estimated based on the results of gait_distances_test.py
+GAIT_CONCENTRATION_THRESHOLD = 0.5  # min avg of variation for leg offsets to be a consistent gait; 0 = inconsistent, 1 = consistent
+MIN_GAIT_CYCLES = 5  # minimum number of gait cycles needed to be successful
 
+focus_points = [(20,0.5),(20,4.5),(45,2.0),(40,4.5),(30,2.5),(40,3.0),(25,1.0)]
 
 
 def get_measure_args(argv=None):
@@ -46,6 +49,7 @@ def get_measure_args(argv=None):
     parser.add_argument("--max_kd", type=float, default=5.0)
     parser.add_argument("--num_kp", type=int, default=25)
     parser.add_argument("--num_kd", type=int, default=50)
+    parser.add_argument("--speed", type=float, default=1.5)
     parser.add_argument(
         "--experiment_name",
         type=str,
@@ -269,8 +273,9 @@ def play(env, runner):
 
     # Create a buffer for the final average gait for each env
     final_gait = torch.zeros(env.num_envs, 3)  # FL/FR, RR/FR, RL/FR
+    num_gait_cycles = torch.zeros(env.num_envs)
     final_gait_duration = torch.zeros(env.num_envs)
-    # final_concentration = torch.zeros(env.num_envs, 3)
+    final_gait_concentration = torch.zeros(env.num_envs, 3)
 
     # Calculate some stats about the gait cycles
     # Calculate the average gait from the last few cycles for each env
@@ -279,13 +284,9 @@ def play(env, runner):
     # https://en.wikipedia.org/wiki/Circular_mean
     max_num_cycles = 5
     for e in range(env.num_envs):
+        num_gait_cycles[e] = len(env.gait_cycles[e])
         if len(env.gait_cycles[e]) == 0:
-            # final_gait[e,:] = torch.zeros_like(final_gait[e,:])
             # Already zeros
-            # Ideally there'd be a way to distinguish this, but idk how
-            # Maybe use negative numbers
-            # final_gait[e,:] = -1
-            # final_gait_duration[e] = -1
             continue
         num_cycles = min(len(env.gait_cycles[e]), max_num_cycles)
         for l in range(len(env.LEG_NAMES)-1):
@@ -293,9 +294,9 @@ def play(env, runner):
             cos_mean = sum([math.cos(2 * math.pi * env.gait_cycles[e][-i][l]) for i in range(1,num_cycles+1)]) / num_cycles
             final_gait[e,l] = (math.atan2(sin_mean, cos_mean) % (2 * math.pi)) / (2 * math.pi)
             final_gait_duration[e] = sum(env.gait_durations[e][-i] for i in range(1,num_cycles+1)) / num_cycles
-            # final_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
+            final_gait_concentration[e,l] = math.hypot(sin_mean, cos_mean)  # 1 = all the same, 0 = uniformly distributed
 
-    return displacement, upright, sum_tracking_reward, final_gait, final_gait_duration
+    return displacement, upright, sum_tracking_reward, final_gait, num_gait_cycles, torch.sum(final_gait_concentration,dim=1)/3, final_gait_duration
 
 
 def format_seconds_to_hms(secs):
@@ -354,9 +355,12 @@ if __name__ == "__main__":
     final_gait_means = torch.zeros((k_size, d_size, 3))
     final_gait_distances = torch.zeros((args.num_envs, len(GAIT_ORDER)))
     final_gait_categories = torch.ones((args.num_envs, 1)) * -1
-    final_gait_distribution = torch.zeros((k_size, d_size, len(GAIT_ORDER)))
+    final_gait_distribution = torch.zeros((k_size, d_size, len(GAIT_ORDER)+2))
+    # final_gait_distribution has slots for each prototypical gait and two more for transition gait and failed gait
+
     final_gait_duration_means = torch.zeros((k_size, d_size))
     final_gait_duration_stds = torch.zeros((k_size, d_size))
+
     with torch.no_grad():
         env, runner = setup(args)
         # Save the original stiffness and damping values to plot
@@ -375,7 +379,7 @@ if __name__ == "__main__":
                 env.reset()
                 # Start with forward command
                 env.commands[:] = 0.0
-                env.commands[:, 0] = 1.5  # mid-range command value
+                env.commands[:, 0] = script_args.speed
                 # Reset the stiffness and damping
                 # Referencing the keys of the dicts allows this to work for any robot
                 for key in env.cfg.control.stiffness.keys():
@@ -384,7 +388,7 @@ if __name__ == "__main__":
                 reset_gains(env)
                 add_gait_tracking(env)  # this also serves to reset gait tracking
 
-                displacement, upright, sum_forward_reward, final_gait, final_gait_duration = play(env, runner)
+                displacement, upright, sum_forward_reward, final_gait, num_gait_cycles, final_gait_concentration, final_gait_duration = play(env, runner)
 
                 displacement_means[p_idx, d_idx] = torch.mean(displacement)
                 displacement_stds[p_idx, d_idx] = torch.std(displacement)
@@ -395,14 +399,22 @@ if __name__ == "__main__":
 
                 # Look through defined gaits to find distances
                 for g in range(len(GAIT_ORDER)):
+                    # Make a tensor of the prototypical/category gait
                     this_gait = torch.zeros_like(final_gait)
                     for i in range(3):
                         this_gait[:, i] = GAIT_OFFSETS[GAIT_ORDER[g]][i]
+                    # Compute this column of the distance matrix
                     final_gait_distances[:,g] = gait_distance(final_gait, this_gait)
                 min_values, min_indices = torch.min(final_gait_distances, dim=1)
-                final_gait_categories = min_indices
+                final_gait_categories = min_indices  # which category/prototypical gait each env falls into
+                # Set observed gaits that are too far from any prototypical gaits to be in transition
                 final_gait_categories[min_values > GAIT_SIMILARITY_THRESHOLD] = len(GAIT_ORDER)
-                for g in range(len(GAIT_ORDER)):
+                # Set observed gaits whose concentration is low enough to be in transition
+                final_gait_categories[final_gait_concentration < GAIT_CONCENTRATION_THRESHOLD] = len(GAIT_ORDER)
+                # Set observed gaits that didn't have enough cycles to be failed
+                final_gait_categories[num_gait_cycles < MIN_GAIT_CYCLES] = len(GAIT_ORDER)+1
+                # Update the final gait distribution with the different categories
+                for g in range(len(GAIT_ORDER)+2):
                     final_gait_distribution[p_idx, d_idx, g] = torch.sum(final_gait_categories == g)
 
                 final_gait_means[p_idx, d_idx, :] = torch.remainder(torch.atan2(torch.sum(torch.sin(final_gait),dim=0), torch.sum(torch.cos(final_gait),dim=0)), 2 * math.pi)
@@ -429,6 +441,8 @@ if __name__ == "__main__":
         DatasetPackage(final_gait_duration_stds, "Final gait cycle duration stds", "Time (s)", "Greys", "final_gait_duration_std.png")
     ]
 
+    conditions_str = f"Envs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency:.2g}; Speed: {script_args.speed:.2g} m/s"
+
     # Display the arrays as an image
     for dataset in datasets:
         plt.clf()
@@ -440,22 +454,64 @@ if __name__ == "__main__":
         plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
         plt.xlabel("Damping (derivative gain)")
         plt.ylabel("Stiffness (proportional gain)")
-        plt.title(f"{dataset.title}\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-        plt.legend()
+        plt.title(f"{dataset.title}\n" + conditions_str)
+        plt.legend(loc='lower right')
         # plt.show()
         plt.savefig(dataset.filename)
 
     # Manually set up the gait diagrams
+    augmented_gait_order = GAIT_ORDER + ["Transition", "Failed"]
     # Create an image based on the distribution info
     # Assign colors to each gait (with no gait = pure white)
     print(final_gait_distribution)
-    gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.5))) for i in range(len(GAIT_ORDER))]
+    gait_colors = [tuple(hsv_to_rgb((float(i) / len(GAIT_ORDER), 1, 0.75))) for i in range(len(GAIT_ORDER))]
+    gait_colors += [(0.9,0.9,0.9), (0.1,0.1,0.1)]
+
+    # Create a colormap and labels to use with plots
+    gait_cmap = ListedColormap(gait_colors)
+    gait_cmap_norm = BoundaryNorm(torch.arange(start=-0.5, end=len(augmented_gait_order)+0.5, step=1.0), gait_cmap.N+1)
+    # We need the number to be the number of colors + 1 because of the fence-post problem
+
     gait_distribution_img = torch.zeros((k_size, d_size, 3))
-    for g in range(len(GAIT_ORDER)):
+    # Add color for the prototypical gaits, transition, and failure
+    for g in range(len(GAIT_ORDER)+2):
         for i in range(3):
             gait_distribution_img[:,:,i] += gait_colors[g][i] * final_gait_distribution[:,:,g] / env.num_envs
-    for i in range(3):
-        gait_distribution_img[:,:,i] += ((env.num_envs - torch.sum(final_gait_distribution, dim=2)) / env.num_envs)
+
+    # Generate some individual-point distribution plots
+    # Add the original trained Kp,Kd if it isn't already in the list of focus_points
+    already_in = False
+    for p in focus_points:
+        if p[0] == orig_stiffness and p[1] == orig_damping:
+            already_in = True
+    if not already_in:
+        focus_points = [(orig_stiffness, orig_damping)] + focus_points
+    focus_points_idxs = [(torch.argmin(torch.abs(stiffness - p[0])), torch.argmin(torch.abs(damping - p[1]))) for p in focus_points]
+    print("Nearest focus points: ", [(stiffness[p[0]], damping[p[1]]) for p in focus_points_idxs])
+    focus_points_strings = [f"({p[0]:.2g},{p[1]:.2g})" for p in focus_points]
+    plt.clf()
+    points_gait_values = torch.zeros(len(focus_points))
+    bottom = torch.zeros(len(focus_points))
+
+    for g in range(len(augmented_gait_order)):
+        # Get the focus point category values
+        for p in range(len(focus_points)):
+            pt_idxs = focus_points_idxs[p]
+            points_gait_values[p] = final_gait_distribution[pt_idxs[0], pt_idxs[1], g] / env.num_envs
+        plt.bar(focus_points_strings, points_gait_values, 0.5, label=augmented_gait_order[g], bottom=bottom, color=gait_colors[g])
+        bottom += points_gait_values
+
+    sm = plt.cm.ScalarMappable(cmap=gait_cmap, norm=gait_cmap_norm)
+    cbar = plt.colorbar(sm, ax=plt.gca())  # label=""
+    cbar.ax.set_yticks(range(len(augmented_gait_order)))
+    cbar.ax.set_yticklabels(augmented_gait_order)
+
+    plt.xlabel("Stiffness, Damping Gains")
+    plt.ylabel("Proportion of trials")
+    plt.title(
+        f"Gait Distributions for some Gain Combos\n" + conditions_str)
+    # plt.legend(loc="lower left")
+    plt.savefig("points_gait_distributions.png")
 
     # Gait distribution plot
     plt.clf()
@@ -463,31 +519,20 @@ if __name__ == "__main__":
                extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
                        torch.max(stiffness).item()])
     mark = plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
+    focus_points = plt.plot([p[1] for p in focus_points], [p[0] for p in focus_points], 'x', markerfacecolor='none', markeredgecolor='limegreen', label="POI")
+
+    sm = plt.cm.ScalarMappable(cmap=gait_cmap, norm=gait_cmap_norm)
+    cbar = plt.colorbar(sm, ax=plt.gca())  # label=""
+    cbar.ax.set_yticks(range(len(augmented_gait_order)))
+    cbar.ax.set_yticklabels(augmented_gait_order)
+
     plt.xlabel("Damping (derivative gain)")
     plt.ylabel("Stiffness (proportional gain)")
     plt.title(
-        f"Distribution of Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-    handles = [mark[0]]#[m.get_label() for m in mark]
-    for g in range(len(gait_colors)):
-        handles.append(mpatches.Patch(color=gait_colors[g], label=GAIT_ORDER[g]))
-    plt.legend(handles=handles)
+        f"Distribution of Final Gait\n" + conditions_str)
+    handles = [mark[0], focus_points[0]]
+    # for g in range(len(augmented_gait_order)):
+    #     handles.append(mpatches.Patch(color=gait_colors[g], label=augmented_gait_order[g]))
+    plt.legend(handles=handles, loc='lower right')
     # plt.show()
     plt.savefig("final_gait_distribution.png")
-
-    # Gait means plot
-    # Necessary b/c circular mean
-    # plt.clf()
-    # plt.imshow((torch.flip(final_gait_means, [0])), interpolation='nearest', aspect='auto',
-    #            extent=[torch.min(damping).item(), torch.max(damping).item(), torch.min(stiffness).item(),
-    #                    torch.max(stiffness).item()])
-    # plt.plot(orig_damping, orig_stiffness, 'o', markerfacecolor='none', markeredgecolor='red', label="Trained")
-    # plt.xlabel("Damping (derivative gain)")
-    # plt.ylabel("Stiffness (proportional gain)")
-    # plt.title(
-    #     f"Mean Final Gait\nEnvs: {script_args.num_envs}; Sim / Control Freq Ratio: {env.cfg.control.desired_sim_frequency / env.cfg.control.ctrl_frequency}")
-    # plt.legend()
-    # # plt.show()
-    # plt.savefig("final_gait_mean.png")
-
-    # TODO: record transition gaits from unstable final gaits (dispersion; white). Separate out envs with too few gaits (black color)
-    #   Pick some points and generate bar plots to show distributions

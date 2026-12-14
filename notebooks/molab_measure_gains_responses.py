@@ -178,6 +178,7 @@ def _(REPO, mo, os):
     # Or whatever folder is inside the task's log folder
     TASK = "go2trot"  # go2trot | mini_cheetah | humanoid | pendulum ...
     EXPERIMENT_NAME = ""  # blank -> the task's default
+    ORIGINAL_CFG = True
 
     if not EXPERIMENT_NAME.strip():
         EXPERIMENT_NAME = TASK
@@ -191,7 +192,7 @@ def _(REPO, mo, os):
     file_button = mo.ui.file(kind="button", filetypes=[".zip"], multiple=False)
     mo.vstack([file_button])
 
-    return (TASK, EXPERIMENT_NAME, file_button)
+    return (TASK, EXPERIMENT_NAME, ORIGINAL_CFG, file_button)
 
 
 @app.cell
@@ -235,6 +236,7 @@ def _():
     MAX_KD = 5
     NUM_KP = 25
     NUM_KD = 50
+    SPEED = 1.5
     return (
         DEVICE,
         MIN_KP,
@@ -243,6 +245,7 @@ def _():
         MAX_KD,
         NUM_KP,
         NUM_KD,
+        SPEED,
         NUM_ENVS,
     )
 
@@ -258,9 +261,11 @@ def _(
         MAX_KD,
         NUM_KP,
         NUM_KD,
+        SPEED,
         NUM_ENVS,
         REPO,
         TASK,
+        ORIGINAL_CFG,
         subprocess,
 ):
     # --- run this cell to train the policy! notice the outputs, what do you think they mean? --------------------------
@@ -268,14 +273,17 @@ def _(
     _cmd += ["scripts/measure_gains_responses.py"]
     _cmd += ["--task", TASK, "--device", DEVICE, "--headless"]
     _cmd += ["--num_envs", str(int(NUM_ENVS))]
-    _cmd += ["--min_kp", str(int(MIN_KP))]
-    _cmd += ["--max_kp", str(int(MAX_KP))]
-    _cmd += ["--min_kd", str(int(MIN_KD))]
-    _cmd += ["--max_kd", str(int(MAX_KD))]
+    _cmd += ["--min_kp", str(float(MIN_KP))]
+    _cmd += ["--max_kp", str(float(MAX_KP))]
+    _cmd += ["--min_kd", str(float(MIN_KD))]
+    _cmd += ["--max_kd", str(float(MAX_KD))]
     _cmd += ["--num_kp", str(int(NUM_KP))]
     _cmd += ["--num_kd", str(int(NUM_KD))]
+    _cmd += ["--speed", str(float(SPEED))]
     if EXPERIMENT_NAME.strip():
         _cmd += ["--experiment_name", EXPERIMENT_NAME.strip()]
+    if ORIGINAL_CFG:
+        _cmd += ["--original_cfg"]
 
     # Force the ENV to not buffer outputs from Python, so we can see them live
     ENV["PYTHONUNBUFFERED"] = "1"
@@ -369,9 +377,16 @@ def _(REPO,
         mimetype="image/png", label="Download final gait duration stds plot"
     )
 
+    points_gaits_distributions_button = mo.download(
+        data=lambda: read_file("points_gait_distributions.png"),
+        filename=f"points_gait_distributions.png",
+        mimetype="image/png", label="Download points gait distributions plot"
+    )
+
     mo.vstack([disp_means_button, disp_stds_button, upright_means_button, upright_stds_button,
                sum_forward_reward_means_button, sum_forward_reward_stds_button,
-               final_gait_means_button, final_gait_duration_means_button, final_gait_duration_stds_button])
+               final_gait_means_button, final_gait_duration_means_button, final_gait_duration_stds_button,
+               points_gaits_distributions_button])
     return
 
 
