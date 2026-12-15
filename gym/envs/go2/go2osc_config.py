@@ -37,11 +37,10 @@ class Go2OscCfg(Go2Cfg):
 
     class commands(Go2Cfg.commands):
         resampling_time = 3.0
-        var = 0.0
+        var = 0.25
 
         class ranges(Go2Cfg.commands.ranges):
-            lin_vel_x = [0.0, 0.25, 0.45, 0.5,
-            0.55, 0.75, 1.0, 1.25]
+            lin_vel_x = [0.0, 0.25, 0.45, 0.5, 0.55, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
             lin_vel_y = 1.0
             yaw_vel = 3.0
 
@@ -56,17 +55,21 @@ class Go2OscCfg(Go2Cfg):
             link_mass_scale_range = [0.9, 1.1]
 
         class episode(Go2Cfg.domain_randomization.episode):
-            scale_ranges = {
+            scale_ranges = {#}
                 "p_gains": [0.9, 1.1],
                 "d_gains": [0.9, 1.1],
             }
 
+    # class reward_settings(Go2Cfg.reward_settings):
+    #     max_contact_force = 600.0
+
     class scaling(Go2Cfg.scaling):
-        base_ang_vel = [0.3, 0.3, 0.1]
+        base_ang_vel = 0.3 #[0.3, 0.3, 0.1]
         # Canonical joint order: FL, FR, RL, RR; hip, thigh, calf per leg.
         dof_pos = 4 * [0.2, 0.3, 0.3]
         dof_pos_obs = dof_pos
         dof_pos_target = dof_pos
+        # ^ I think these were from MiniCheetah, so let's use the Go2 defaults instead
 
 
 class Go2OscRunnerCfg(Go2RunnerCfg):
@@ -92,7 +95,7 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
             dof_vel = 0.005
 
     class critic(Go2RunnerCfg.critic):
-        hidden_dims = [128, 64]
+        hidden_dims = [256, 256, 128]#[128, 64]
         activation = "elu"
         normalize_obs = False
         obs = [
@@ -110,14 +113,19 @@ class Go2OscRunnerCfg(Go2RunnerCfg):
 
         class reward(Go2RunnerCfg.critic.reward):
             class weights(Go2RunnerCfg.critic.reward.weights):
-                ang_vel_xy = 0.0
+                # tracking_lin_vel = 4.0
+                tracking_ang_vel = 3.0  # Increased slightly to prevent yawing
+                ang_vel_xy = 0.5
                 torques = 12 * 5.0e-7  # Local torque reward uses a joint mean.
+                # min_base_height = 0.5
                 # Keep Go2 smoothing: its formulas differ from ORCAgym's.
                 action_rate = 0.1
                 action_rate2 = 0.05
+                # Brand-new rewards
                 swing_grf = 5.0
                 stance_grf = 5.0
                 cursorial = 0.25
+                # feet_contact_forces = 0.05  # try to reduce huge impacts; might also reduce bounding/hopping behavior
 
             class termination_weight(Go2RunnerCfg.critic.reward.termination_weight):
                 termination = 0.15

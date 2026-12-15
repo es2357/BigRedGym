@@ -82,7 +82,7 @@ class Go2Osc(Go2):
 
     def _compute_grf(self, grf_norm=True):
         """Return FL, FR, RL, RR force magnitudes, optionally divided by body weight"""
-        forces = self.contact_forces[:, self.feet_indices, :]
+        forces = self.contact_forces[:, self.feet_indices, :]  # [:, self.feet_indices, 2]
         magnitudes = torch.linalg.vector_norm(forces, dim=-1)
         if not grf_norm:
             return magnitudes
@@ -96,7 +96,7 @@ class Go2Osc(Go2):
 
     # omega = nominal oscillator frequency [Hz]
     # sigma = coupling -- strength of feedback from foot's GRF
-    # xi = used to enable stnding
+    # xi = used to enable standing
     def _update_oscillator_parameters(self, reset_mask=None):
         """Set omega, sigma, and xi from commanded forward speed, Eq. (5)."""
         osc = self.cfg.osc
