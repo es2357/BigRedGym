@@ -106,7 +106,7 @@ def _(mo):
     ## 1 Setup
     
     Here we clone the repository from [GitHub](https://github.com/LampLighterLab/BigRedGym). Notice that we
-    must specify the branch as `main`, along with the repository itself, so we can clone the right one. In the future,
+    use the `feature/graphs` branch containing the Go2 oscillator implementation. In the future,
     you should substitute the URL for your fork and whatever branch you are developing policies on.
     """)
     return
@@ -115,7 +115,7 @@ def _(mo):
 @app.cell
 def _():
     # --- edit, run this cell, then run the next one --------------------------
-    BRANCH = "main"
+    BRANCH = "feature/graphs"
     REPO_URL = "https://github.com/LampLighterLab/BigRedGym.git"
     return BRANCH, REPO_URL
 
@@ -187,16 +187,20 @@ def _(mo):
 @app.cell
 def _():
     # --- edit, run this cell, then **run the next one** --------------------------
-    TASK = "go2trot"  # go2trot | mini_cheetah | humanoid | pendulum ...
+    TASK = "go2_osc"
+    KP = 40.0
+    KD = 0.5
     DEVICE = "cuda:0" # specifies which GPU to use - do not edit this line unless you know what this means!
     NUM_ENVS = 4096 # we specify multiples of 2 to compensate for the hardware.
-    MAX_ITERATIONS = 550
-    EXPERIMENT_NAME = ""  # blank -> the task's default
+    MAX_ITERATIONS = 2000
+    EXPERIMENT_NAME = "go2_osc_kp40_kd0_5"
     RESUME = False  # resume the newest run for this experiment (if you stopped a training run)
     USE_WANDB = False  # don't worry about this for now, we'll go over it later in the course.
     return (
         DEVICE,
         EXPERIMENT_NAME,
+        KD,
+        KP,
         MAX_ITERATIONS,
         NUM_ENVS,
         RESUME,
@@ -210,14 +214,35 @@ def _(
     DEVICE,
     ENV,
     EXPERIMENT_NAME,
+    KD,
+    KP,
     MAX_ITERATIONS,
     NUM_ENVS,
     REPO,
     RESUME,
     TASK,
     USE_WANDB,
+    re,
     subprocess,
 ):
+    # Apply the trial's nominal gains in the cloud checkout so saved source
+    # snapshots record them, even when the local config has not been pushed.
+    if TASK != "go2_osc":
+        raise ValueError("This gain trial is configured for TASK = 'go2_osc'")
+    _config = REPO / "gym/envs/go2/go2osc_config.py"
+    _source = _config.read_text()
+    for _name, _gain in (("stiffness", KP), ("damping", KD)):
+        _gains = {joint: float(_gain) for joint in ("hip", "thigh", "calf")}
+        _source, _count = re.subn(
+            rf"(?m)^        {_name} = .+$",
+            f"        {_name} = {_gains!r}",
+            _source,
+        )
+        if _count != 1:
+            raise RuntimeError(f"Expected one {_name} assignment in {_config}")
+    _config.write_text(_source)
+    print(f"Nominal gains: Kp={KP}, Kd={KD}", flush=True)
+
     # --- run this cell to train the policy! notice the outputs, what do you think they mean? --------------------------
     _cmd = ["uv", "run", "--frozen", "--extra", "gpu", "--no-dev"]
     _cmd += ["scripts/train.py"]

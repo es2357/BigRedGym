@@ -15,10 +15,17 @@ class Go2OscCfg(Go2Cfg):
         ang_vel = [0.0, 0.0, 0.0]
 
     class control(Go2Cfg.control):
+<<<<<<< HEAD
         stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
         damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
         # stiffness = {"hip": 30.0, "thigh": 30.0, "calf": 30.0}
         # damping = {"hip": 2.5, "thigh": 2.5, "calf": 2.5}
+=======
+        # stiffness = {"hip": 20.0, "thigh": 20.0, "calf": 20.0}
+        # damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
+        stiffness = {"hip": 40.0, "thigh": 40.0, "calf": 40.0}
+        damping = {"hip": 0.5, "thigh": 0.5, "calf": 0.5}
+>>>>>>> 4e6d9b699de9ed08acdce9ea8a55b70fabe311c4
         
         ctrl_frequency = 50
         desired_sim_frequency = 500
