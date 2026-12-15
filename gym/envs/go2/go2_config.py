@@ -118,7 +118,7 @@ class Go2Cfg(LeggedRobotCfg):
         vsim_visual_mesh_dir = "{GYM_ROOT_DIR}/thirdparty/vlearn/assets/go2/assets"
         # CPU viewer defaults to collision shapes, with no external visual assets.
         # Opt in with "{GYM_ROOT_DIR}/thirdparty/vlearn/assets/go2/go2.xml".
-        mujoco_visual_model = None
+        mujoco_visual_model = "{GYM_ROOT_DIR}/thirdparty/vlearn/assets/go2/go2.xml"
         foot_name = "foot"
         penalize_contacts_on = ["calf"]
         terminate_after_contacts_on = ["base"]

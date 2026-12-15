@@ -49,8 +49,10 @@ def test_main_closes_resources_after_normal_completion(monkeypatch, has_viewer):
     assert closed == (["viewer", "backend"] if has_viewer else ["backend"])
 
 
-def test_play_stops_when_viewer_window_closes():
+def test_play_stops_when_viewer_window_closes(monkeypatch):
     steps = []
+    # Window closing does not need a robot's foot-contact buffers.
+    monkeypatch.setattr(driver, "update_foot_contacts", lambda *_args: None)
     viewer = SimpleNamespace(is_running=lambda: not steps)
     env = SimpleNamespace(
         max_episode_length=100,

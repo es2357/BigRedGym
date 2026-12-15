@@ -17,7 +17,10 @@ import torch
 from gym.utils.helpers import set_seed
 from gym.utils.task_registry import task_registry
 
-from measure_gains_responses import add_gait_tracking, update_foot_contacts
+if __package__:
+    from .measure_gains_responses import add_gait_tracking, update_foot_contacts
+else:
+    from measure_gains_responses import add_gait_tracking, update_foot_contacts
 
 
 def get_play_parser():
