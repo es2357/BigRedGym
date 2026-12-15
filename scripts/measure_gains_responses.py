@@ -27,6 +27,7 @@ GAIT_OFFSETS = {
     # "Trans Gallop": (0.9,0.5,0.4),
     # "Rot Gallop": (0.1,0.6,0.5)
 }  # Trot, Pace, Bound, and Pronk are the real points of interest
+# Other gaits from https://doi.org/10.48550/arXiv.2411.04787
 
 GAIT_ORDER = list(GAIT_OFFSETS.keys())
 
