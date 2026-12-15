@@ -34,7 +34,7 @@ GAIT_SIMILARITY_THRESHOLD = 0.3  # max distance from any gait; estimated based o
 GAIT_CONCENTRATION_THRESHOLD = 0.5  # min avg of variation for leg offsets to be a consistent gait; 0 = inconsistent, 1 = consistent
 MIN_GAIT_CYCLES = 5  # minimum number of gait cycles needed to be successful
 
-focus_points = [(20,0.5),(20,4.5),(45,2.0),(40,4.5),(30,2.5),(40,3.0),(25,1.0)]
+focus_points = [(20,0.5),(25,4.5),(45,2.3),(40,4.0)]
 
 
 def get_measure_args(argv=None):
