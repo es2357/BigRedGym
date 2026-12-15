@@ -17,6 +17,8 @@ import torch
 from gym.utils.helpers import set_seed
 from gym.utils.task_registry import task_registry
 
+from measure_gains_responses import add_gait_tracking, update_foot_contacts
+
 
 def get_play_parser():
     parser = argparse.ArgumentParser(description="Play a policy trained with Q2")
@@ -129,6 +131,8 @@ def setup(args):
         backend=args.backend,
     )
 
+    add_gait_tracking(env)
+
     runner = task_registry.make_alg_runner(env, train_cfg)
     runner.switch_to_eval()
     return env, runner
@@ -146,6 +150,8 @@ def play(env, runner):
             runner.actor_cfg["disable_actions"],
         )
         env.step()
+        update_foot_contacts(env, env.max_episode_length * (_ / n_steps) / 10)
+        # Note: self.grf is one frame early compared to the visuals (e.g. whatever it says in self.grf will be reflected in the viewer on the next iteration of this loop)
         env.check_exit()
 
 
